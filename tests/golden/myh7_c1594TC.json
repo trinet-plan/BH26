@@ -1,0 +1,3454 @@
+{
+  "classification": {
+    "primaryCoding": {
+      "code": "pathogenic",
+      "system": "ACMG Guidelines, 2015"
+    },
+    "type": "MappableConcept"
+  },
+  "contributions": [
+    {
+      "activityType": "evaluated",
+      "contributor": {
+        "id": "acmg-literature-llm-pipeline",
+        "name": "ACMG literature-evidence LLM pipeline - AI-generated draft evidence, requires human curator review before use",
+        "type": "Agent"
+      },
+      "date": "<DATE>",
+      "type": "Contribution"
+    }
+  ],
+  "direction": "supports",
+  "extensions": [
+    {
+      "name": "classificationSummary",
+      "value": {
+        "ba1Override": false,
+        "criteriaMet": [],
+        "criteriaNotEvaluated": [
+          "BP2",
+          "PM3"
+        ],
+        "criteriaNotMet": []
+      }
+    },
+    {
+      "name": "llmProvenance",
+      "value": {
+        "provider": "vllm",
+        "requestedModel": "golden-requested-model",
+        "servedModels": [
+          {
+            "calls": 19,
+            "model": "golden-fake-llm"
+          }
+        ],
+        "server": "golden-llm.invalid"
+      }
+    }
+  ],
+  "hasEvidenceLines": [
+    {
+      "description": "PVS1 is not applicable: the annotation does not indicate a truncating, canonical-splice, start-loss, or RNA-confirmed loss-of-function consequence. PVS1 evaluates predicted loss-of-function variants only when loss of function is an established disease mechanism for the gene. Outcome: UNKNOWN; no MET or NOT_MET judgment is made from the available information.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "assessment_scope": "unknown",
+            "condition_assessment": "NOT_EVALUATED",
+            "pvs1_ruleset": null,
+            "rule_version": "PVS1-v1"
+          }
+        },
+        {
+          "name": "evaluationContext",
+          "value": {
+            "applicability": "NOT_APPLICABLE",
+            "condition_id": "MONDO:0005045",
+            "condition_label": "hypertrophic cardiomyopathy",
+            "condition_specific": false,
+            "condition_status": "PROVIDED",
+            "disease_match": "UNKNOWN",
+            "gene": "MYH7",
+            "inheritance": null,
+            "mechanism_scope": "UNKNOWN",
+            "mechanism_source": null,
+            "moi_match": "UNKNOWN"
+          }
+        },
+        {
+          "name": "decisionTrace",
+          "value": [
+            {
+              "evidence_ids": [],
+              "name": "condition_status",
+              "next_node": null,
+              "node_id": "C01",
+              "note": null,
+              "result": "PASS",
+              "rule_id": "C01",
+              "rule_source": "acmg_amp_2015",
+              "value": "PROVIDED"
+            },
+            {
+              "evidence_ids": [
+                "urn:sha256:490b2b6098344ef0611de781d83a501b1fcc986ea261ac541704aeb7910b1c6c:annotation:NM_000257.4"
+              ],
+              "name": "variant_type",
+              "next_node": null,
+              "node_id": "V01",
+              "note": null,
+              "result": "NOT_APPLICABLE",
+              "rule_id": "V01",
+              "rule_source": "clingen_pvs1_2018",
+              "value": "OTHER"
+            }
+          ]
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://autopvs1.bgi.com/variant/hg38/14-23427879-A-G"
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "unevaluated",
+              "message": "PVS1 could not actually be evaluated from the available data (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PVS1",
+      "specifiedBy": {
+        "methodType": "PVS1",
+        "name": "ACMG/AMP PVS1 assessment (not met)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "No eligible comparator found. PS1 compares a missense variant with an independently established pathogenic variant producing the same amino-acid substitution. Outcome: NOT_MET; PS1 was evaluated but its requirements were not satisfied.",
+      "directionOfEvidenceProvided": "neutral",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PS1 criterion not met",
+        "primaryCoding": {
+          "code": "PS1_not_met",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "rule_version": "PS1-v1"
+          }
+        },
+        {
+          "name": "direction",
+          "value": "none"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://www.ncbi.nlm.nih.gov/clinvar/?term=MYH7%5Bgene%5D%20AND%20Ser532"
+        }
+      ],
+      "hasEvidenceItems": [
+        "urn:sha256:490b2b6098344ef0611de781d83a501b1fcc986ea261ac541704aeb7910b1c6c:annotation:NM_000257.4",
+        "urn:sha256:4200f670dab6b9402f10a5f7c97cda0a730d1a53d20f30838b641657cc5edb56:clinvar-ps1-search:NM_000257.4",
+        "urn:sha256:49900537b69de74a33097070afc6c3f41deb432d39768cf21a42cd504a8e1e9e:clinvar-pm5-search:NP_000248.2:532"
+      ],
+      "id": "evline:MYH7_c_1594T_C_PS1",
+      "name": "PS1 assessment for GRCh38:14:23427879:A:G",
+      "specifiedBy": {
+        "methodType": "PS1",
+        "name": "ACMG/AMP 2015 with ClinGen General Guidance",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/25741868/"
+          ]
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "clinical_note.de_novo: variant absent in both biological parents, paternity and maternity confirmed, patient affected, no family history",
+      "directionOfEvidenceProvided": "supports",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PS2 criterion met",
+        "primaryCoding": {
+          "code": "PS2",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "met"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PS2",
+      "specifiedBy": {
+        "methodType": "PS2",
+        "name": "ACMG/AMP PS2 assessment (de novo occurrence)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "strengthOfEvidenceProvided": {
+        "primaryCoding": {
+          "code": "strong",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "contributions": [
+        {
+          "activityType": "automated evidence evaluation",
+          "contributor": {
+            "id": "acmg-literature-llm-pipeline",
+            "name": "ACMG literature-evidence LLM pipeline - AI-generated draft evidence, requires human curator review before use",
+            "type": "Agent"
+          },
+          "date": "<DATE>",
+          "type": "Contribution"
+        }
+      ],
+      "description": "2 independent papers agree on BS3, which is stronger support than a single-paper judgment alone.",
+      "directionOfEvidenceProvided": "disputes",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 BS3 moderate Criterion Met (heuristic estimate, unconfirmed)",
+        "primaryCoding": {
+          "code": "BS3_moderate",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": null,
+              "message": "2 independent papers agree on BS3, which is stronger support than a single-paper judgment alone.",
+              "severity": "info"
+            },
+            {
+              "category": "strength_estimation",
+              "message": "heuristic: 2 independent paper(s) with agreeing direction (1=supporting, 2=moderate, 3+=strong). This is a rough proxy, NOT a VCEP-calibrated ACMG strength determination - the underlying LLM judgment only assesses direction, never strength - and requires human curator confirmation.",
+              "severity": "caution"
+            }
+          ]
+        },
+        {
+          "name": "status",
+          "value": "not_met"
+        }
+      ],
+      "hasEvidenceItems": [
+        {
+          "description": "Activity is comparable to wild type in the reported assay.",
+          "directionOfEvidenceProvided": "disputes",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": null,
+                  "message": "This judgment (PMID:900011) is based on a single study only. For criterion codes on the ClinGen side that require reproducibility across multiple studies (e.g., PS3_Moderate or stronger), this evidence alone may not be sufficient in strength.",
+                  "severity": "caution"
+                },
+                {
+                  "category": "evidence_item",
+                  "checked": true,
+                  "detail": "purified recombinant protein, readout: ATPase rate, vs wild-type protein - ATPase rate 98% of wild type (n=4, p=0.71)",
+                  "message": "actin-activated ATPase assay: functionally_normal",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-1-900011",
+          "reportedIn": [
+            {
+              "pmid": "900011",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900011/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "No functional assay of the target variant is reported.",
+          "directionOfEvidenceProvided": "neutral",
+          "id": "evline:paper-2-900012",
+          "reportedIn": [
+            {
+              "pmid": "900012",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900012/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "Activity is comparable to wild type in the reported assay.",
+          "directionOfEvidenceProvided": "disputes",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": null,
+                  "message": "This judgment (PMID:900013) is based on a single study only. For criterion codes on the ClinGen side that require reproducibility across multiple studies (e.g., PS3_Moderate or stronger), this evidence alone may not be sufficient in strength.",
+                  "severity": "caution"
+                },
+                {
+                  "category": "evidence_item",
+                  "checked": true,
+                  "detail": "purified recombinant protein, readout: ATPase rate, vs wild-type protein - ATPase rate 98% of wild type (n=4, p=0.71)",
+                  "message": "actin-activated ATPase assay: functionally_normal",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-3-900013",
+          "reportedIn": [
+            {
+              "pmid": "900013",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900013/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "No functional assay of the target variant is reported.",
+          "directionOfEvidenceProvided": "neutral",
+          "id": "evline:paper-4-900014",
+          "reportedIn": [
+            {
+              "pmid": "900014",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900014/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PS3",
+      "reportedIn": [
+        {
+          "pmid": "900011",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900011/"
+          ]
+        },
+        {
+          "pmid": "900012",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900012/"
+          ]
+        },
+        {
+          "pmid": "900013",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900013/"
+          ]
+        },
+        {
+          "pmid": "900014",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900014/"
+          ]
+        }
+      ],
+      "specifiedBy": {
+        "methodType": "PS3",
+        "name": "Unspecified VCEP ACMG/AMP PS3 evidence assessment (LLM-assisted draft)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "strengthOfEvidenceProvided": {
+        "primaryCoding": {
+          "code": "moderate",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "contributions": [
+        {
+          "activityType": "automated evidence evaluation",
+          "contributor": {
+            "id": "acmg-literature-llm-pipeline",
+            "name": "ACMG literature-evidence LLM pipeline - AI-generated draft evidence, requires human curator review before use",
+            "type": "Agent"
+          },
+          "date": "<DATE>",
+          "type": "Contribution"
+        }
+      ],
+      "description": "Only 1 of 4 paper(s) examined yielded usable evidence (this count is computed directly from the papers actually fetched and judged, not from any self-report on a single paper).",
+      "directionOfEvidenceProvided": "supports",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PS4 supporting Criterion Met (heuristic estimate, unconfirmed)",
+        "primaryCoding": {
+          "code": "PS4_supporting",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": null,
+              "message": "Only 1 of 4 paper(s) examined yielded usable evidence (this count is computed directly from the papers actually fetched and judged, not from any self-report on a single paper).",
+              "severity": "caution"
+            },
+            {
+              "category": "strength_estimation",
+              "message": "heuristic: 1 independent paper(s) with agreeing direction (1=supporting, 2=moderate, 3+=strong). This is a rough proxy, NOT a VCEP-calibrated ACMG strength determination - the underlying LLM judgment only assesses direction, never strength - and requires human curator confirmation.",
+              "severity": "caution"
+            }
+          ]
+        },
+        {
+          "name": "status",
+          "value": "met"
+        }
+      ],
+      "hasEvidenceItems": [
+        {
+          "description": "Synthetic not_case_control summary.",
+          "directionOfEvidenceProvided": "neutral",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": "evidence_item",
+                  "checked": false,
+                  "detail": "",
+                  "message": "Study design: not_case_control",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-1-900011",
+          "reportedIn": [
+            {
+              "pmid": "900011",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900011/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "Synthetic family_cohort summary.",
+          "directionOfEvidenceProvided": "neutral",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": "evidence_item",
+                  "checked": true,
+                  "detail": "4/4 affected individuals carry the variant",
+                  "message": "Affected-side counts",
+                  "severity": "info"
+                },
+                {
+                  "category": "evidence_item",
+                  "checked": false,
+                  "detail": "",
+                  "message": "Study design: family_cohort",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-2-900012",
+          "reportedIn": [
+            {
+              "pmid": "900012",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900012/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "Synthetic not_case_control summary.",
+          "directionOfEvidenceProvided": "neutral",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": "evidence_item",
+                  "checked": false,
+                  "detail": "",
+                  "message": "Study design: not_case_control",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-3-900013",
+          "reportedIn": [
+            {
+              "pmid": "900013",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900013/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "Synthetic case_control summary.",
+          "directionOfEvidenceProvided": "supports",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": null,
+                  "message": "This judgment (PMID:900014) is based on a single study only (self-reported). Design doc section 4 found a real case (MYH7 c.2155C>T, p.Arg719Trp, an HCM variant) where the true ERepo PS4 basis was 9+ pooled papers, not the single PMID initially checked - confirm via ERepo's full evidenceLinks list, not this paper alone.",
+                  "severity": "caution"
+                },
+                {
+                  "category": "evidence_item",
+                  "checked": true,
+                  "detail": "7/5201 affected individuals carry the variant",
+                  "message": "Affected-side counts",
+                  "severity": "info"
+                },
+                {
+                  "category": "evidence_item",
+                  "checked": true,
+                  "detail": "1/15000 unaffected/control individuals carry the variant",
+                  "message": "Control-side counts",
+                  "severity": "info"
+                },
+                {
+                  "category": "evidence_item",
+                  "checked": true,
+                  "detail": "odds_ratio=20.2, p_value=0.0001",
+                  "message": "Reported summary statistic",
+                  "severity": "info"
+                },
+                {
+                  "category": "evidence_item",
+                  "checked": true,
+                  "detail": "",
+                  "message": "Study design: case_control",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-4-900014",
+          "reportedIn": [
+            {
+              "pmid": "900014",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900014/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PS4",
+      "reportedIn": [
+        {
+          "pmid": "900011",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900011/"
+          ]
+        },
+        {
+          "pmid": "900012",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900012/"
+          ]
+        },
+        {
+          "pmid": "900013",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900013/"
+          ]
+        },
+        {
+          "pmid": "900014",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900014/"
+          ]
+        }
+      ],
+      "specifiedBy": {
+        "methodType": "PS4",
+        "name": "Unspecified VCEP ACMG/AMP PS4 evidence assessment (LLM-assisted draft)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "strengthOfEvidenceProvided": {
+        "primaryCoding": {
+          "code": "supporting",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "Reviewed mutational_hotspot evidence covering the altered protein interval. PM1 evaluates a variant in a reviewed mutational hotspot or critical functional domain with no conflicting benign variation. Outcome: MET; the available evidence satisfies PM1.",
+      "directionOfEvidenceProvided": "supports",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PM1 criterion met",
+        "primaryCoding": {
+          "code": "PM1",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "assessment_method": "automated",
+            "assessment_scope": "protein_level",
+            "benign_count": 0,
+            "condition_assessment": "NOT_EVALUATED",
+            "hotspot_policy": {
+              "max_benign": 0,
+              "method": "clinvar_local_density",
+              "min_pathogenic": 3,
+              "policy_source": "BH26 demo PM1 hotspot proxy policy (fastVEP-style ClinVar missense density); not a ClinGen VCEP specification",
+              "policy_version": "PM1-hotspot-v1",
+              "window_aa": 5
+            },
+            "pathogenic_count": 4,
+            "pm1_route": "mutational_hotspot",
+            "rule_version": "PM1-v1"
+          }
+        },
+        {
+          "name": "direction",
+          "value": "supports"
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "review",
+              "message": "Confirm region criticality for the disease context before final classification",
+              "severity": "caution"
+            }
+          ]
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://franklin.genoox.com/clinical-db/variant/snp/chr14-23427879-A-G-hg38"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://www.uniprot.org/uniprotkb/P12883/entry"
+        }
+      ],
+      "hasEvidenceItems": [
+        "urn:sha256:490b2b6098344ef0611de781d83a501b1fcc986ea261ac541704aeb7910b1c6c:annotation:NM_000257.4",
+        "urn:sha256:49900537b69de74a33097070afc6c3f41deb432d39768cf21a42cd504a8e1e9e:clinvar-pm1-hotspot:NP_000248.2:527-537"
+      ],
+      "id": "evline:MYH7_c_1594T_C_PM1",
+      "name": "PM1 assessment for GRCh38:14:23427879:A:G",
+      "specifiedBy": {
+        "methodType": "PM1",
+        "name": "ACMG/AMP 2015 with ClinGen General Guidance",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/25741868/"
+          ]
+        },
+        "type": "Method"
+      },
+      "strengthOfEvidenceProvided": {
+        "primaryCoding": {
+          "code": "moderate",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "Every population source resolved and the highest observed AF (0.00002236035955458163767273377756) is at or below the configured rarity cutoff (0.00005). PM2 evaluates whether reliable population observations satisfy the configured rarity threshold. Outcome: MET; satisfies PM2.",
+      "directionOfEvidenceProvided": "supports",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PM2 criterion met",
+        "primaryCoding": {
+          "code": "PM2_supporting",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "policy_source": "BH26 demo population evidence QC policy",
+            "policy_version": "2026-09-15",
+            "provider_failures": [],
+            "rejected_observations": [],
+            "rule_version": "PM2-v1"
+          }
+        },
+        {
+          "name": "direction",
+          "value": "supports"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://grch38.togovar.org/variant/14-23427879-A-G"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4"
+        }
+      ],
+      "hasEvidenceItems": [
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:cc948813fae7fdb88b015944068d2b0d0e761458668d51638f2a2b5dfda5cc3b",
+            "name": "gnomad_exomes:global",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 1,
+          "focusAlleleFrequency": 6.840534820374396e-07,
+          "id": "https://grch38.togovar.org/variant/14-23427879-A-G#frequency:gnomad_exomes",
+          "locusAlleleCount": 1461874,
+          "name": "TogoVar gnomad_exomes:global allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [
+              "PASS"
+            ],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://grch38.togovar.org/",
+            "name": "TogoVar vAPI 0.9.1",
+            "type": "DataSet",
+            "version": "API 0.9.1"
+          },
+          "specifiedBy": {
+            "name": "TogoVar API allele frequency aggregation",
+            "reportedIn": {
+              "name": "TogoVar API documentation",
+              "type": "Document",
+              "urls": [
+                "https://grch38.togovar.org/api/"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:31ffa85cec6a26a96fb8a8a9cb29e2848578647b544021c4b364583b39d78549",
+            "name": "exome:global",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 1,
+          "focusAlleleFrequency": 6.840534820374396e-07,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:global",
+          "locusAlleleCount": 1461874,
+          "name": "gnomAD exome:global allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:f24958af9379a5d4400c4ea5d424ea5f26607d1f39b10c1aa8e6966e6e97c7d3",
+            "name": "exome:remaining",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:remaining",
+          "locusAlleleCount": 60392,
+          "name": "gnomAD exome:remaining allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:1abfbe9284c83a8892328606a66b4986285e1af08222c0254bff21a96c1d72aa",
+            "name": "exome:amr",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 1,
+          "focusAlleleFrequency": 2.2360359554581637e-05,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:amr",
+          "locusAlleleCount": 44722,
+          "name": "gnomAD exome:amr allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:497f035e0870c356069a4cba85f05520dcc78cf4890fe846b7e3d360506cd181",
+            "name": "exome:fin",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:fin",
+          "locusAlleleCount": 53420,
+          "name": "gnomAD exome:fin allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:a675e438bc7a0a7e7b565d48e52bb0e0cf266c27fa76d0b88de6c90a5fcdd957",
+            "name": "exome:mid",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:mid",
+          "locusAlleleCount": 5758,
+          "name": "gnomAD exome:mid allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:a3ce46c7329a4acbfbfdeb7f701252700573b7254874df6fbcce1cbaa187ef11",
+            "name": "exome:nfe",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:nfe",
+          "locusAlleleCount": 1112008,
+          "name": "gnomAD exome:nfe allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:6bc9c41acd71e24fe5842f05cdcc402577e27fbeaae87ac86ece6fe3de34dba0",
+            "name": "exome:sas",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:sas",
+          "locusAlleleCount": 86258,
+          "name": "gnomAD exome:sas allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:63f004c9216d49eb57af2cdd00a39dbed3efd85533ce81b6e2d36a9ed872efb2",
+            "name": "exome:asj",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:asj",
+          "locusAlleleCount": 26136,
+          "name": "gnomAD exome:asj allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:afad8d7ffdfbfc3e3ea25b8904bb54ca8fe65777f424f81881d034d9282162b1",
+            "name": "exome:eas",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:eas",
+          "locusAlleleCount": 39700,
+          "name": "gnomAD exome:eas allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:21ea24355132ca65b81390de73939561a6451f9872d94736e533fa6985dd812f",
+            "name": "exome:afr",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:afr",
+          "locusAlleleCount": 33480,
+          "name": "gnomAD exome:afr allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PM2",
+      "name": "PM2 assessment for GRCh38:14:23427879:A:G",
+      "specifiedBy": {
+        "methodType": "PM2",
+        "name": "ACMG/AMP 2015 with ClinGen General Guidance",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/25741868/"
+          ]
+        },
+        "type": "Method"
+      },
+      "strengthOfEvidenceProvided": {
+        "primaryCoding": {
+          "code": "supporting",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "PM3 is not evaluated by this integrated pipeline. No judgment was made; any referenceLink or curatorInfo extension is an auxiliary curation aid only.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "unknown"
+        },
+        {
+          "name": "missingInputs",
+          "value": [
+            "criterion implementation"
+          ]
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://www.ncbi.nlm.nih.gov/clinvar/?term=MYH7%5Bgene%5D%20AND%20c.1594T%3EC"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PM3",
+      "specifiedBy": {
+        "methodType": "PM3",
+        "name": "ACMG/AMP PM3 assessment (unknown)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "PM4 is not applicable: the annotation does not indicate an in-frame insertion, in-frame deletion, or stop-loss consequence (annotated: missense_variant). PM4 evaluates protein-length changes caused by an in-frame insertion, in-frame deletion, or stop-loss variant. Outcome: UNKNOWN; no MET or NOT_MET judgment is made from the available information.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "assessment_outcome": "not_applicable",
+            "rule_version": "PM4-v1"
+          }
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "unevaluated",
+              "message": "PM4 could not actually be evaluated from the available data (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PM4",
+      "specifiedBy": {
+        "methodType": "PM4",
+        "name": "ACMG/AMP PM4 assessment (not met)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "No eligible comparator found. PM5 compares a missense variant with an independently established pathogenic variant causing a different amino-acid substitution at the same residue. Outcome: NOT_MET; PM5 was evaluated but its requirements were not satisfied.",
+      "directionOfEvidenceProvided": "neutral",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PM5 criterion not met",
+        "primaryCoding": {
+          "code": "PM5_not_met",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "rule_version": "PM5-v1"
+          }
+        },
+        {
+          "name": "direction",
+          "value": "none"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://franklin.genoox.com/clinical-db/variant/snp/chr14-23427879-A-G-hg38"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://www.uniprot.org/uniprotkb/P12883/entry"
+        }
+      ],
+      "hasEvidenceItems": [
+        "urn:sha256:490b2b6098344ef0611de781d83a501b1fcc986ea261ac541704aeb7910b1c6c:annotation:NM_000257.4",
+        "urn:sha256:4200f670dab6b9402f10a5f7c97cda0a730d1a53d20f30838b641657cc5edb56:clinvar-ps1-search:NM_000257.4",
+        "urn:sha256:49900537b69de74a33097070afc6c3f41deb432d39768cf21a42cd504a8e1e9e:clinvar-pm5-search:NP_000248.2:532"
+      ],
+      "id": "evline:MYH7_c_1594T_C_PM5",
+      "name": "PM5 assessment for GRCh38:14:23427879:A:G",
+      "specifiedBy": {
+        "methodType": "PM5",
+        "name": "ACMG/AMP 2015 with ClinGen General Guidance",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/25741868/"
+          ]
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "paternity/maternity both confirmed - evaluated as PS2 instead",
+      "directionOfEvidenceProvided": "neutral",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PM6 criterion not met",
+        "primaryCoding": {
+          "code": "PM6_not_met",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PM6",
+      "specifiedBy": {
+        "methodType": "PM6",
+        "name": "ACMG/AMP PM6 assessment (de novo occurrence)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "pp1_bs4_pp4_engine: family segregation",
+      "directionOfEvidenceProvided": "supports",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PP1 criterion met",
+        "primaryCoding": {
+          "code": "PP1_moderate",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "met"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://www.ncbi.nlm.nih.gov/clinvar/?term=MYH7%5Bgene%5D%20AND%20c.1594T%3EC"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PP1",
+      "specifiedBy": {
+        "methodType": "PP1",
+        "name": "ACMG/AMP PP1 assessment (family segregation / phenotype specificity)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "strengthOfEvidenceProvided": {
+        "primaryCoding": {
+          "code": "moderate",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "PP2 is not applicable: the reviewed gene-disease specification for MYH7 marks it as not applicable. PP2 evaluates missense variants in genes where missense is an established disease mechanism and benign missense variation is constrained. Outcome: UNKNOWN; no MET or NOT_MET judgment is made from the available information.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "applicability_source": null,
+            "assessment_outcome": "not_applicable",
+            "assessment_scope": "condition_specific",
+            "condition_assessment": "MATCHED",
+            "rule_version": "PP2-v1"
+          }
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://gnomad.broadinstitute.org/gene/MYH7?dataset=gnomad_r4"
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "unevaluated",
+              "message": "PP2 could not actually be evaluated from the available data (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PP2",
+      "specifiedBy": {
+        "methodType": "PP2",
+        "name": "ACMG/AMP PP2 assessment (not met)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "Score meets calibrated interval. PP3 evaluates calibrated computational evidence supporting a damaging effect. Outcome: MET; the available evidence satisfies PP3.",
+      "directionOfEvidenceProvided": "supports",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PP3 criterion met",
+        "primaryCoding": {
+          "code": "PP3_strong",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "applied_calibrations": [
+              {
+                "calibration": "revel-pejaver-2022",
+                "mechanism": "protein",
+                "opposing": null,
+                "predictor": "REVEL",
+                "score": "0.946",
+                "strength": "strong"
+              },
+              {
+                "calibration": "spliceai-svi-2023",
+                "mechanism": "splicing",
+                "opposing": "supporting",
+                "predictor": "SpliceAI",
+                "score": "0",
+                "strength": null
+              }
+            ],
+            "rule_version": "PP3-v1",
+            "version_assertions": [
+              {
+                "accepted_by": "BH26 project configuration",
+                "justification": "Ensembl REST does not expose the SpliceAI model version. Use the score with predictor_version=UNKNOWN, retaining Ensembl source_version and retrieved_at for audit; do not represent it as SpliceAI-1.3.",
+                "predictor_version": "UNKNOWN",
+                "retrieved_at": "<DATE>",
+                "source": "Ensembl VEP SpliceAI",
+                "source_version": "116",
+                "version_status": "UNKNOWN"
+              }
+            ]
+          }
+        },
+        {
+          "name": "direction",
+          "value": "supports"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://pubmed.ncbi.nlm.nih.gov/36413997/"
+        }
+      ],
+      "hasEvidenceItems": [
+        "urn:sha256:490b2b6098344ef0611de781d83a501b1fcc986ea261ac541704aeb7910b1c6c:annotation:NM_000257.4",
+        "urn:sha256:43ba932250b7611684b8fa6e0dda4cd2abc9e8834264391245645e13a6788945:dbnsfp:revel",
+        "urn:sha256:490b2b6098344ef0611de781d83a501b1fcc986ea261ac541704aeb7910b1c6c:prediction:spliceai:NM_000257.4"
+      ],
+      "id": "evline:MYH7_c_1594T_C_PP3",
+      "name": "PP3 assessment for GRCh38:14:23427879:A:G",
+      "specifiedBy": {
+        "methodType": "PP3",
+        "name": "ACMG/AMP 2015 with ClinGen General Guidance",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/25741868/"
+          ]
+        },
+        "type": "Method"
+      },
+      "strengthOfEvidenceProvided": {
+        "primaryCoding": {
+          "code": "strong",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "pp1_bs4_pp4_engine: diagnostic_yield_below_pp4_lower_bound (phenotype_match_assumed_from_literature_search_query)",
+      "directionOfEvidenceProvided": "neutral",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 PP4 criterion not met",
+        "primaryCoding": {
+          "code": "PP4_not_met",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PP4",
+      "specifiedBy": {
+        "methodType": "PP4",
+        "name": "ACMG/AMP PP4 assessment (family segregation / phenotype specificity)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "ClinGen General policy: retrieve primary evidence instead of scoring external assertions. PP5 is not scored from an external assertion alone; the primary evidence must be reviewed. Outcome: UNKNOWN; no MET or NOT_MET judgment is made.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "rule_version": "PP5-v1"
+          }
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "unevaluated",
+              "message": "PP5 could not actually be evaluated from the available data (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_PP5",
+      "specifiedBy": {
+        "methodType": "PP5",
+        "name": "ACMG/AMP PP5 assessment (not met)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "Every population source resolved and none has a filtering allele frequency >= the configured stand-alone threshold (0.001; highest filtering allele frequency 0.00000498843807617250982481107233). BA1 evaluates whether population allele frequency exceeds the stand-alone benign threshold after exception review. Outcome: NOT_MET; was evaluated but does not satisfy BA1.",
+      "directionOfEvidenceProvided": "neutral",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 BA1 criterion not met",
+        "primaryCoding": {
+          "code": "BA1_not_met",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "comparison": ">=",
+            "faf_method": "Wilson score interval, one-sided 95% lower bound, computed from AC/AN",
+            "frequency_statistic": "faf95",
+            "gene_threshold": {
+              "comparison": ">=",
+              "frequency_statistic": "faf95",
+              "max_af": 0.001,
+              "note": "Transcribed by hand from the free-text evidenceStrength description in the gene's ClinGen Criteria Specification Registry (CSpec, cspec.genome.network) document, retrieved 2026-09-22 - the registry has no structured numeric-threshold field, only markdown prose per evidence strength, so this is manual_transcription like ba1_exceptions above, not machine-parsed. Re-verify against the source document if it is revised.",
+              "reviewed_at": "2026-09-22",
+              "source": "ClinGen CSpec GN002: Cardiomyopathy VCEP MYH7 v2.0",
+              "source_version": "2.0"
+            },
+            "highest_observed": "0.00000498843807617250982481107233",
+            "policy_source": "BH26 demo population evidence QC policy",
+            "policy_version": "2026-09-15",
+            "provider_failures": [],
+            "rejected_observations": [],
+            "rule_version": "BA1-v1",
+            "stand_alone_threshold": "0.001",
+            "threshold_scope": "gene_specific"
+          }
+        },
+        {
+          "name": "direction",
+          "value": "none"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://grch38.togovar.org/variant/14-23427879-A-G"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4"
+        }
+      ],
+      "hasEvidenceItems": [
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:cc948813fae7fdb88b015944068d2b0d0e761458668d51638f2a2b5dfda5cc3b",
+            "name": "gnomad_exomes:global",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 1,
+          "focusAlleleFrequency": 6.840534820374396e-07,
+          "id": "https://grch38.togovar.org/variant/14-23427879-A-G#frequency:gnomad_exomes",
+          "locusAlleleCount": 1461874,
+          "name": "TogoVar gnomad_exomes:global allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [
+              "PASS"
+            ],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://grch38.togovar.org/",
+            "name": "TogoVar vAPI 0.9.1",
+            "type": "DataSet",
+            "version": "API 0.9.1"
+          },
+          "specifiedBy": {
+            "name": "TogoVar API allele frequency aggregation",
+            "reportedIn": {
+              "name": "TogoVar API documentation",
+              "type": "Document",
+              "urls": [
+                "https://grch38.togovar.org/api/"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:31ffa85cec6a26a96fb8a8a9cb29e2848578647b544021c4b364583b39d78549",
+            "name": "exome:global",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 1,
+          "focusAlleleFrequency": 6.840534820374396e-07,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:global",
+          "locusAlleleCount": 1461874,
+          "name": "gnomAD exome:global allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:f24958af9379a5d4400c4ea5d424ea5f26607d1f39b10c1aa8e6966e6e97c7d3",
+            "name": "exome:remaining",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:remaining",
+          "locusAlleleCount": 60392,
+          "name": "gnomAD exome:remaining allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:1abfbe9284c83a8892328606a66b4986285e1af08222c0254bff21a96c1d72aa",
+            "name": "exome:amr",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 1,
+          "focusAlleleFrequency": 2.2360359554581637e-05,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:amr",
+          "locusAlleleCount": 44722,
+          "name": "gnomAD exome:amr allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:497f035e0870c356069a4cba85f05520dcc78cf4890fe846b7e3d360506cd181",
+            "name": "exome:fin",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:fin",
+          "locusAlleleCount": 53420,
+          "name": "gnomAD exome:fin allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:a675e438bc7a0a7e7b565d48e52bb0e0cf266c27fa76d0b88de6c90a5fcdd957",
+            "name": "exome:mid",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:mid",
+          "locusAlleleCount": 5758,
+          "name": "gnomAD exome:mid allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:a3ce46c7329a4acbfbfdeb7f701252700573b7254874df6fbcce1cbaa187ef11",
+            "name": "exome:nfe",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:nfe",
+          "locusAlleleCount": 1112008,
+          "name": "gnomAD exome:nfe allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:6bc9c41acd71e24fe5842f05cdcc402577e27fbeaae87ac86ece6fe3de34dba0",
+            "name": "exome:sas",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:sas",
+          "locusAlleleCount": 86258,
+          "name": "gnomAD exome:sas allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:63f004c9216d49eb57af2cdd00a39dbed3efd85533ce81b6e2d36a9ed872efb2",
+            "name": "exome:asj",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:asj",
+          "locusAlleleCount": 26136,
+          "name": "gnomAD exome:asj allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:afad8d7ffdfbfc3e3ea25b8904bb54ca8fe65777f424f81881d034d9282162b1",
+            "name": "exome:eas",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:eas",
+          "locusAlleleCount": 39700,
+          "name": "gnomAD exome:eas allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:21ea24355132ca65b81390de73939561a6451f9872d94736e533fa6985dd812f",
+            "name": "exome:afr",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:afr",
+          "locusAlleleCount": 33480,
+          "name": "gnomAD exome:afr allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BA1",
+      "name": "BA1 assessment for GRCh38:14:23427879:A:G",
+      "specifiedBy": {
+        "methodType": "BA1",
+        "name": "ACMG/AMP 2015 with ClinGen General Guidance",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/25741868/"
+          ]
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "Every population source resolved and none has a filtering allele frequency >= the curated maximum credible frequency for MONDO:0005045 (0.0001; highest filtering allele frequency 0.00000498843807617250982481107233). BS1 evaluates whether population allele frequency exceeds the reviewed maximum credible frequency for the disease context. Outcome: NOT_MET; was evaluated but does not satisfy BS1.",
+      "directionOfEvidenceProvided": "neutral",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 BS1 criterion not met",
+        "primaryCoding": {
+          "code": "BS1_not_met",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "comparison": ">=",
+            "disease_frequency_threshold": {
+              "comparison": ">=",
+              "condition": "MONDO:0005045",
+              "condition_label": "hypertrophic cardiomyopathy",
+              "condition_scope": "gene_wide",
+              "frequency_statistic": "faf95",
+              "inheritance": "autosomal_dominant",
+              "max_credible_af": 0.0001,
+              "note": "Transcribed by hand from the free-text evidenceStrength description in the gene's ClinGen Criteria Specification Registry (CSpec, cspec.genome.network) document, retrieved 2026-09-22 - the registry has no structured numeric-threshold field, only markdown prose per evidence strength, so this is manual_transcription like ba1_exceptions above, not machine-parsed. Re-verify against the source document if it is revised.",
+              "reviewed_at": "2026-09-22",
+              "source": "ClinGen CSpec GN002: Cardiomyopathy VCEP MYH7 v2.0",
+              "source_version": "2.0"
+            },
+            "faf_method": "Wilson score interval, one-sided 95% lower bound, computed from AC/AN",
+            "frequency_statistic": "faf95",
+            "highest_observed": "0.00000498843807617250982481107233",
+            "policy_source": "BH26 demo population evidence QC policy",
+            "policy_status": "APPROVED",
+            "policy_version": "2026-09-15",
+            "provider_failures": [],
+            "rejected_observations": [],
+            "rule_version": "BS1-v1",
+            "threshold_scope": "disease_specific"
+          }
+        },
+        {
+          "name": "direction",
+          "value": "none"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://grch38.togovar.org/variant/14-23427879-A-G"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4"
+        }
+      ],
+      "hasEvidenceItems": [
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:cc948813fae7fdb88b015944068d2b0d0e761458668d51638f2a2b5dfda5cc3b",
+            "name": "gnomad_exomes:global",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 1,
+          "focusAlleleFrequency": 6.840534820374396e-07,
+          "id": "https://grch38.togovar.org/variant/14-23427879-A-G#frequency:gnomad_exomes",
+          "locusAlleleCount": 1461874,
+          "name": "TogoVar gnomad_exomes:global allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [
+              "PASS"
+            ],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://grch38.togovar.org/",
+            "name": "TogoVar vAPI 0.9.1",
+            "type": "DataSet",
+            "version": "API 0.9.1"
+          },
+          "specifiedBy": {
+            "name": "TogoVar API allele frequency aggregation",
+            "reportedIn": {
+              "name": "TogoVar API documentation",
+              "type": "Document",
+              "urls": [
+                "https://grch38.togovar.org/api/"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:31ffa85cec6a26a96fb8a8a9cb29e2848578647b544021c4b364583b39d78549",
+            "name": "exome:global",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 1,
+          "focusAlleleFrequency": 6.840534820374396e-07,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:global",
+          "locusAlleleCount": 1461874,
+          "name": "gnomAD exome:global allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:f24958af9379a5d4400c4ea5d424ea5f26607d1f39b10c1aa8e6966e6e97c7d3",
+            "name": "exome:remaining",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:remaining",
+          "locusAlleleCount": 60392,
+          "name": "gnomAD exome:remaining allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:1abfbe9284c83a8892328606a66b4986285e1af08222c0254bff21a96c1d72aa",
+            "name": "exome:amr",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 1,
+          "focusAlleleFrequency": 2.2360359554581637e-05,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:amr",
+          "locusAlleleCount": 44722,
+          "name": "gnomAD exome:amr allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:497f035e0870c356069a4cba85f05520dcc78cf4890fe846b7e3d360506cd181",
+            "name": "exome:fin",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:fin",
+          "locusAlleleCount": 53420,
+          "name": "gnomAD exome:fin allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:a675e438bc7a0a7e7b565d48e52bb0e0cf266c27fa76d0b88de6c90a5fcdd957",
+            "name": "exome:mid",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:mid",
+          "locusAlleleCount": 5758,
+          "name": "gnomAD exome:mid allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:a3ce46c7329a4acbfbfdeb7f701252700573b7254874df6fbcce1cbaa187ef11",
+            "name": "exome:nfe",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:nfe",
+          "locusAlleleCount": 1112008,
+          "name": "gnomAD exome:nfe allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:6bc9c41acd71e24fe5842f05cdcc402577e27fbeaae87ac86ece6fe3de34dba0",
+            "name": "exome:sas",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:sas",
+          "locusAlleleCount": 86258,
+          "name": "gnomAD exome:sas allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:63f004c9216d49eb57af2cdd00a39dbed3efd85533ce81b6e2d36a9ed872efb2",
+            "name": "exome:asj",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:asj",
+          "locusAlleleCount": 26136,
+          "name": "gnomAD exome:asj allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:afad8d7ffdfbfc3e3ea25b8904bb54ca8fe65777f424f81881d034d9282162b1",
+            "name": "exome:eas",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:eas",
+          "locusAlleleCount": 39700,
+          "name": "gnomAD exome:eas allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        },
+        {
+          "cohort": {
+            "id": "urn:bh26:cohort:21ea24355132ca65b81390de73939561a6451f9872d94736e533fa6985dd812f",
+            "name": "exome:afr",
+            "type": "StudyGroup"
+          },
+          "focusAllele": "urn:bh26:variant:5e6003e3e610543c9a36ff66f11a3bf8678c3115ddd42c4121bbd086428372fb",
+          "focusAlleleCount": 0,
+          "focusAlleleFrequency": 0.0,
+          "id": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4#exome:afr",
+          "locusAlleleCount": 33480,
+          "name": "gnomAD exome:afr allele frequency for GRCh38:14:23427879:A:G",
+          "qualityMeasures": {
+            "callable": true,
+            "filters": [],
+            "qualityStatus": "PASS",
+            "retrievedAt": "<DATE>",
+            "variantFlags": []
+          },
+          "sourceDataSet": {
+            "id": "https://gnomad.broadinstitute.org/?dataset=gnomad_r4&version=4.1.1",
+            "name": "gnomAD v4.1.1",
+            "type": "DataSet",
+            "version": "4.1.1"
+          },
+          "specifiedBy": {
+            "name": "gnomAD browser allele frequency calculation",
+            "reportedIn": {
+              "name": "gnomAD browser help",
+              "type": "Document",
+              "urls": [
+                "https://gnomad.broadinstitute.org/help"
+              ]
+            },
+            "type": "Method"
+          },
+          "type": "CohortAlleleFrequencyStudyResult"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BS1",
+      "name": "BS1 assessment for GRCh38:14:23427879:A:G",
+      "specifiedBy": {
+        "methodType": "BS1",
+        "name": "ACMG/AMP 2015 with ClinGen General Guidance",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/25741868/"
+          ]
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "BS2 is automated for autosomal-recessive (homozygote count) and X-linked (hemizygote count) inheritance only; this variant is assessed as 'autosomal_dominant' inheritance. BS2 evaluates whether a population database reports this variant's genotype count (homozygotes for a recessive disorder, hemizygotes for an X-linked one) too high for a fully penetrant, early-onset presentation to be plausible. Outcome: UNKNOWN; cannot be assigned MET or NOT_MET from the available information.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "rule_version": "BS2-v1"
+          }
+        },
+        {
+          "name": "missingInputs",
+          "value": [
+            "inheritance"
+          ]
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://grch38.togovar.org/variant/14-23427879-A-G"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://gnomad.broadinstitute.org/variant/14-23427879-A-G?dataset=gnomad_r4"
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "unevaluated",
+              "message": "BS2 could not actually be evaluated from the available data (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BS2",
+      "specifiedBy": {
+        "methodType": "BS2",
+        "name": "ACMG/AMP BS2 assessment (not met)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "contributions": [
+        {
+          "activityType": "automated evidence evaluation",
+          "contributor": {
+            "id": "acmg-literature-llm-pipeline",
+            "name": "ACMG literature-evidence LLM pipeline - AI-generated draft evidence, requires human curator review before use",
+            "type": "Agent"
+          },
+          "date": "<DATE>",
+          "type": "Contribution"
+        }
+      ],
+      "description": "2 independent papers agree on BS3, which is stronger support than a single-paper judgment alone.",
+      "directionOfEvidenceProvided": "disputes",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 BS3 moderate Criterion Met (heuristic estimate, unconfirmed)",
+        "primaryCoding": {
+          "code": "BS3_moderate",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": null,
+              "message": "2 independent papers agree on BS3, which is stronger support than a single-paper judgment alone.",
+              "severity": "info"
+            },
+            {
+              "category": "strength_estimation",
+              "message": "heuristic: 2 independent paper(s) with agreeing direction (1=supporting, 2=moderate, 3+=strong). This is a rough proxy, NOT a VCEP-calibrated ACMG strength determination - the underlying LLM judgment only assesses direction, never strength - and requires human curator confirmation.",
+              "severity": "caution"
+            }
+          ]
+        },
+        {
+          "name": "status",
+          "value": "met"
+        }
+      ],
+      "hasEvidenceItems": [
+        {
+          "description": "Activity is comparable to wild type in the reported assay.",
+          "directionOfEvidenceProvided": "disputes",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": null,
+                  "message": "This judgment (PMID:900011) is based on a single study only. For criterion codes on the ClinGen side that require reproducibility across multiple studies (e.g., PS3_Moderate or stronger), this evidence alone may not be sufficient in strength.",
+                  "severity": "caution"
+                },
+                {
+                  "category": "evidence_item",
+                  "checked": true,
+                  "detail": "purified recombinant protein, readout: ATPase rate, vs wild-type protein - ATPase rate 98% of wild type (n=4, p=0.71)",
+                  "message": "actin-activated ATPase assay: functionally_normal",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-1-900011",
+          "reportedIn": [
+            {
+              "pmid": "900011",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900011/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "No functional assay of the target variant is reported.",
+          "directionOfEvidenceProvided": "neutral",
+          "id": "evline:paper-2-900012",
+          "reportedIn": [
+            {
+              "pmid": "900012",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900012/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "Activity is comparable to wild type in the reported assay.",
+          "directionOfEvidenceProvided": "disputes",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": null,
+                  "message": "This judgment (PMID:900013) is based on a single study only. For criterion codes on the ClinGen side that require reproducibility across multiple studies (e.g., PS3_Moderate or stronger), this evidence alone may not be sufficient in strength.",
+                  "severity": "caution"
+                },
+                {
+                  "category": "evidence_item",
+                  "checked": true,
+                  "detail": "purified recombinant protein, readout: ATPase rate, vs wild-type protein - ATPase rate 98% of wild type (n=4, p=0.71)",
+                  "message": "actin-activated ATPase assay: functionally_normal",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-3-900013",
+          "reportedIn": [
+            {
+              "pmid": "900013",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900013/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "No functional assay of the target variant is reported.",
+          "directionOfEvidenceProvided": "neutral",
+          "id": "evline:paper-4-900014",
+          "reportedIn": [
+            {
+              "pmid": "900014",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900014/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BS3",
+      "reportedIn": [
+        {
+          "pmid": "900011",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900011/"
+          ]
+        },
+        {
+          "pmid": "900012",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900012/"
+          ]
+        },
+        {
+          "pmid": "900013",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900013/"
+          ]
+        },
+        {
+          "pmid": "900014",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900014/"
+          ]
+        }
+      ],
+      "specifiedBy": {
+        "methodType": "BS3",
+        "name": "Unspecified VCEP ACMG/AMP BS3 evidence assessment (LLM-assisted draft)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "strengthOfEvidenceProvided": {
+        "primaryCoding": {
+          "code": "moderate",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "pp1_bs4_pp4_engine: no non-segregation observed",
+      "directionOfEvidenceProvided": "neutral",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 BS4 criterion not met",
+        "primaryCoding": {
+          "code": "BS4_not_met",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BS4",
+      "specifiedBy": {
+        "methodType": "BS4",
+        "name": "ACMG/AMP BS4 assessment (family segregation / phenotype specificity)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "BP1 is not applicable: the reviewed gene-disease specification for MYH7 marks it as not applicable. BP1 evaluates missense variants in genes where disease is predominantly caused by truncating variants rather than missense variation. Outcome: UNKNOWN; no MET or NOT_MET judgment is made from the available information.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "applicability_source": null,
+            "assessment_outcome": "not_applicable",
+            "assessment_scope": "condition_specific",
+            "condition_assessment": "MATCHED",
+            "rule_version": "BP1-v1"
+          }
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "unevaluated",
+              "message": "BP1 could not actually be evaluated from the available data (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BP1",
+      "specifiedBy": {
+        "methodType": "BP1",
+        "name": "ACMG/AMP BP1 assessment (not met)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "BP2 is not evaluated by this integrated pipeline. No judgment was made; any referenceLink or curatorInfo extension is an auxiliary curation aid only.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "unknown"
+        },
+        {
+          "name": "missingInputs",
+          "value": [
+            "criterion implementation"
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BP2",
+      "specifiedBy": {
+        "methodType": "BP2",
+        "name": "ACMG/AMP BP2 assessment (unknown)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "BP3 is not applicable: the annotation does not indicate an in-frame insertion or deletion, which BP3 requires before repeat-region assessment (annotated: missense_variant). BP3 evaluates in-frame insertions or deletions in a repetitive region without known function. Outcome: UNKNOWN; no MET or NOT_MET judgment is made from the available information.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "assessment_outcome": "not_applicable",
+            "rule_version": "BP3-v1"
+          }
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "unevaluated",
+              "message": "BP3 could not actually be evaluated from the available data (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BP3",
+      "specifiedBy": {
+        "methodType": "BP3",
+        "name": "ACMG/AMP BP3 assessment (not met)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "Another predicted mechanism supports PP3 rather than a benign effect (REVEL 0.946). BP4 evaluates calibrated computational evidence supporting a benign effect. Outcome: NOT_MET; BP4 was evaluated but its requirements were not satisfied.",
+      "directionOfEvidenceProvided": "neutral",
+      "evidenceOutcome": {
+        "name": "ACMG 2015 BP4 criterion not met",
+        "primaryCoding": {
+          "code": "BP4_not_met",
+          "system": "ACMG Guidelines, 2015"
+        },
+        "type": "MappableConcept"
+      },
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "applied_calibrations": [
+              {
+                "calibration": "revel-pejaver-2022",
+                "mechanism": "protein",
+                "opposing": "strong",
+                "predictor": "REVEL",
+                "score": "0.946",
+                "strength": null
+              },
+              {
+                "calibration": "spliceai-svi-2023",
+                "mechanism": "splicing",
+                "opposing": null,
+                "predictor": "SpliceAI",
+                "score": "0",
+                "strength": "supporting"
+              }
+            ],
+            "benign_blocked_by": [
+              {
+                "mechanism": "protein",
+                "opposing_criterion": "PP3",
+                "opposing_strength": "strong",
+                "predictor": "REVEL",
+                "score": "0.946"
+              }
+            ],
+            "rule_version": "BP4-v1",
+            "version_assertions": [
+              {
+                "accepted_by": "BH26 project configuration",
+                "justification": "Ensembl REST does not expose the SpliceAI model version. Use the score with predictor_version=UNKNOWN, retaining Ensembl source_version and retrieved_at for audit; do not represent it as SpliceAI-1.3.",
+                "predictor_version": "UNKNOWN",
+                "retrieved_at": "<DATE>",
+                "source": "Ensembl VEP SpliceAI",
+                "source_version": "116",
+                "version_status": "UNKNOWN"
+              }
+            ]
+          }
+        },
+        {
+          "name": "direction",
+          "value": "none"
+        },
+        {
+          "name": "referenceLink",
+          "value": "https://pubmed.ncbi.nlm.nih.gov/36413997/"
+        }
+      ],
+      "hasEvidenceItems": [
+        "urn:sha256:490b2b6098344ef0611de781d83a501b1fcc986ea261ac541704aeb7910b1c6c:annotation:NM_000257.4",
+        "urn:sha256:43ba932250b7611684b8fa6e0dda4cd2abc9e8834264391245645e13a6788945:dbnsfp:revel",
+        "urn:sha256:490b2b6098344ef0611de781d83a501b1fcc986ea261ac541704aeb7910b1c6c:prediction:spliceai:NM_000257.4"
+      ],
+      "id": "evline:MYH7_c_1594T_C_BP4",
+      "name": "BP4 assessment for GRCh38:14:23427879:A:G",
+      "specifiedBy": {
+        "methodType": "BP4",
+        "name": "ACMG/AMP 2015 with ClinGen General Guidance",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/25741868/"
+          ]
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "contributions": [
+        {
+          "activityType": "automated evidence evaluation",
+          "contributor": {
+            "id": "acmg-literature-llm-pipeline",
+            "name": "ACMG literature-evidence LLM pipeline - AI-generated draft evidence, requires human curator review before use",
+            "type": "Agent"
+          },
+          "date": "<DATE>",
+          "type": "Contribution"
+        }
+      ],
+      "description": "None of the 4 paper(s) examined yielded a usable evidence-based judgment for this variant (either the variant could not be identified in the text, or the per-paper judgment was itself inconclusive).",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": null,
+              "message": "None of the 4 paper(s) examined yielded a usable evidence-based judgment for this variant (either the variant could not be identified in the text, or the per-paper judgment was itself inconclusive).",
+              "severity": "info"
+            },
+            {
+              "category": "unevaluated",
+              "message": "BP5 could not actually be evaluated from the available literature (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        },
+        {
+          "name": "status",
+          "value": "not_met"
+        }
+      ],
+      "hasEvidenceItems": [
+        {
+          "description": "No alternate molecular basis is reported.",
+          "directionOfEvidenceProvided": "neutral",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": "evidence_item",
+                  "checked": false,
+                  "detail": "",
+                  "message": "Alternate finding explains the phenotype (per the paper's own text)",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-1-900011",
+          "reportedIn": [
+            {
+              "pmid": "900011",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900011/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "No alternate molecular basis is reported.",
+          "directionOfEvidenceProvided": "neutral",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": "evidence_item",
+                  "checked": false,
+                  "detail": "",
+                  "message": "Alternate finding explains the phenotype (per the paper's own text)",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-2-900012",
+          "reportedIn": [
+            {
+              "pmid": "900012",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900012/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "No alternate molecular basis is reported.",
+          "directionOfEvidenceProvided": "neutral",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": "evidence_item",
+                  "checked": false,
+                  "detail": "",
+                  "message": "Alternate finding explains the phenotype (per the paper's own text)",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-3-900013",
+          "reportedIn": [
+            {
+              "pmid": "900013",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900013/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        },
+        {
+          "description": "No alternate molecular basis is reported.",
+          "directionOfEvidenceProvided": "neutral",
+          "extensions": [
+            {
+              "name": "curatorHints",
+              "value": [
+                {
+                  "category": "evidence_item",
+                  "checked": false,
+                  "detail": "",
+                  "message": "Alternate finding explains the phenotype (per the paper's own text)",
+                  "severity": "info"
+                }
+              ]
+            }
+          ],
+          "id": "evline:paper-4-900014",
+          "reportedIn": [
+            {
+              "pmid": "900014",
+              "type": "Document",
+              "urls": [
+                "https://pubmed.ncbi.nlm.nih.gov/900014/"
+              ]
+            }
+          ],
+          "type": "EvidenceLine"
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BP5",
+      "reportedIn": [
+        {
+          "pmid": "900011",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900011/"
+          ]
+        },
+        {
+          "pmid": "900012",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900012/"
+          ]
+        },
+        {
+          "pmid": "900013",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900013/"
+          ]
+        },
+        {
+          "pmid": "900014",
+          "type": "Document",
+          "urls": [
+            "https://pubmed.ncbi.nlm.nih.gov/900014/"
+          ]
+        }
+      ],
+      "specifiedBy": {
+        "methodType": "BP5",
+        "name": "Unspecified VCEP ACMG/AMP BP5 evidence assessment (LLM-assisted draft)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "ClinGen General policy: retrieve primary evidence instead of scoring external assertions. BP6 is not scored from an external assertion alone; the primary evidence must be reviewed. Outcome: UNKNOWN; no MET or NOT_MET judgment is made.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "rule_version": "BP6-v1"
+          }
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "unevaluated",
+              "message": "BP6 could not actually be evaluated from the available data (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BP6",
+      "specifiedBy": {
+        "methodType": "BP6",
+        "name": "ACMG/AMP BP6 assessment (not met)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    },
+    {
+      "description": "BP7 is not applicable: it evaluates synonymous changes outside splice-critical regions, and the annotation reports missense_variant. BP7 evaluates synonymous variants outside splice-critical regions when splice prediction evidence supports a benign interpretation. Outcome: UNKNOWN; no MET or NOT_MET judgment is made from the available information.",
+      "directionOfEvidenceProvided": "neutral",
+      "extensions": [
+        {
+          "name": "status",
+          "value": "not_met"
+        },
+        {
+          "name": "provenance",
+          "value": {
+            "assessment_outcome": "not_applicable",
+            "rule_version": "BP7-v1"
+          }
+        },
+        {
+          "name": "curatorHints",
+          "value": [
+            {
+              "category": "unevaluated",
+              "message": "BP7 could not actually be evaluated from the available data (reported as not_met rather than left unknown).",
+              "severity": "caution"
+            }
+          ]
+        }
+      ],
+      "id": "evline:MYH7_c_1594T_C_BP7",
+      "specifiedBy": {
+        "methodType": "BP7",
+        "name": "ACMG/AMP BP7 assessment (not met)",
+        "reportedIn": {
+          "doi": "10.1038/gim.2015.30",
+          "name": "Richards et al., 2015, Genet Med.",
+          "pmid": "25741868",
+          "type": "Document"
+        },
+        "type": "Method"
+      },
+      "type": "EvidenceLine"
+    }
+  ],
+  "id": "stmt:MYH7_c_1594T_C",
+  "proposition": {
+    "geneContextQualifier": {
+      "name": "MYH7",
+      "type": "MappableConcept"
+    },
+    "objectCondition": {
+      "conceptType": "Disease",
+      "name": "hypertrophic cardiomyopathy",
+      "type": "MappableConcept"
+    },
+    "predicate": "isCausalFor",
+    "subjectVariant": "c.1594T>C",
+    "type": "VariantPathogenicityProposition"
+  },
+  "score": 12,
+  "specifiedBy": {
+    "methodType": "guideline",
+    "name": "ACMG Guidelines, 2015",
+    "reportedIn": {
+      "doi": "10.1038/gim.2015.30",
+      "id": "pmid:25741868",
+      "name": "Richards et al., 2015, Genet Med.",
+      "pmid": "25741868",
+      "title": "Standards and guidelines for the interpretation of sequence variants: a joint consensus recommendation of the American College of Medical Genetics and Genomics and the Association for Molecular Pathology",
+      "type": "Document",
+      "urls": [
+        "https://doi.org/10.1038/gim.2015.30",
+        "https://pubmed.ncbi.nlm.nih.gov/25741868/"
+      ]
+    },
+    "type": "Method"
+  },
+  "strength": {
+    "primaryCoding": {
+      "code": "definitive",
+      "system": "ACMG Guidelines, 2015"
+    },
+    "type": "MappableConcept"
+  },
+  "type": "Statement"
+}
