@@ -110,27 +110,28 @@ def overlaps(feature_start: int, feature_end: int, query_start: int, query_end: 
 
 
 def fetch_entry(client, accession: str):
-    """(body, response), or (None, None) if UniProt could not be resolved.
+    """(body, response) for one UniProt entry.
 
     Keeps the whole parsed entry - sequence and comments as well as features -
     for callers (resolve_covering_entry(), sequence_complexity()'s callers) that
     need more than the feature list fetch_features() returns.
+
+    Raises FetchError when UniProt could not be reached (or, offline, the entry is not
+    cached) or answered with something that is not an entry: unavailable data, which the
+    resolver records as a provider failure, never an empty answer.
     """
-    try:
-        response = client.fetch(_UNIPROT_ENTRY_URL.format(accession=accession), response_format="json")
-    except ValueError:
-        return None, None
+    response = client.fetch(_UNIPROT_ENTRY_URL.format(accession=accession), response_format="json")
     body = response["body"]
     if not isinstance(body, dict):
-        return None, None
+        raise FetchError("INVALID_UNIPROT_RESPONSE")
     return body, response
 
 
 def fetch_features(client, accession: str):
-    """(features, response), or (None, None) if UniProt could not be resolved."""
+    """(features, response), or (None, None) when the entry lists no features.
+
+    Raises FetchError as fetch_entry() does."""
     body, response = fetch_entry(client, accession)
-    if body is None:
-        return None, None
     features = body.get("features")
     if not isinstance(features, list):
         return None, None
@@ -158,7 +159,9 @@ def resolve_covering_entry(client, accession: str, min_length: int):
     """(body, response, accession) for the first UniProt entry whose own sequence
     is at least `min_length` residues long - the canonical entry, or (only when
     that is too short) the first of its isoforms that is - or (None, None, None)
-    when nothing covers it.
+    when nothing covers it. Raises FetchError as fetch_entry() does, for the canonical
+    entry or an isoform: an isoform that could not be read might have been the one that
+    covers it.
 
     Why this is needed: a gene's canonical UniProt entry is one specific isoform,
     and a transcript's own protein numbering can run past its length when the
@@ -174,8 +177,6 @@ def resolve_covering_entry(client, accession: str, min_length: int):
     accession was actually used.
     """
     body, response = fetch_entry(client, accession)
-    if body is None:
-        return None, None, None
     length = (body.get("sequence") or {}).get("length")
     # An unreadable length is not evidence the entry is too short - only a length we
     # can actually compare tells us that, so escalation is attempted only then.
@@ -183,8 +184,6 @@ def resolve_covering_entry(client, accession: str, min_length: int):
         return body, response, accession
     for candidate in isoform_accessions(body):
         iso_body, iso_response = fetch_entry(client, candidate)
-        if iso_body is None:
-            continue
         iso_length = (iso_body.get("sequence") or {}).get("length")
         if isinstance(iso_length, int) and iso_length >= min_length:
             return iso_body, iso_response, candidate

@@ -140,9 +140,9 @@ class RegionRepeatProvider:
         self.policy_version = policy_version
 
     def get_region(self, variant, gene, transcript, protein_id, start, end):
-        """Raises FetchError when the gene's UniProt accession could not be looked up
-        (TogoID unreachable, or not in the offline cache) - a provider failure for the
-        caller to record, not an empty answer."""
+        """Raises FetchError when the gene's UniProt accession or entry (or an isoform it
+        needs) could not be looked up (TogoID or UniProt unreachable, or not in the offline
+        cache) - a provider failure for the caller to record, not an empty answer."""
         if not (gene and transcript and isinstance(start, int) and start > 0):
             return []
         end = end if isinstance(end, int) and end >= start else start

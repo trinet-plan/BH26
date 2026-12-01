@@ -276,6 +276,29 @@ class RegionRepeatTests(unittest.TestCase):
         self.assertEqual(record["source_version"], "Q92834")
         self.assertIsNone(record["isoform_used"])
 
+    def test_an_unreadable_entry_or_isoform_is_a_failure_not_an_empty_answer(self):
+        """The accession is known but UniProt could not be read - the canonical entry, or
+        an isoform that might have covered the position. Before 2026-12-01 both came back
+        as "no region record" with no failure recorded."""
+        class Unreachable(FakeClient):
+            def __init__(self, unreachable, **kwargs):
+                super().__init__(**kwargs)
+                self.unreachable = unreachable
+
+            def fetch(self, url, **kwargs):
+                if url.endswith(f"/{self.unreachable}.json"):
+                    raise FetchError("OFFLINE_CACHE_MISS:test")
+                return super().fetch(url, **kwargs)
+
+        entries = {"Q92834": {"sequence": "M" * 1020, "isoforms": ["Q92834-6"]}}
+        for unreachable in ("Q92834", "Q92834-6"):
+            with self.subTest(unreachable=unreachable):
+                client = Unreachable(unreachable, default_accession="Q92834", entries=entries)
+                provider = RegionRepeatProvider(client, "116")
+                with patch("acmg_pipeline.providers.region_repeat.fetch_uniprot_accession",
+                           return_value="Q92834"), self.assertRaises(FetchError):
+                    provider.get_region(self.variant, "TEST", "NM_000256.3", "NP_TEST.1", 1100, 1100)
+
     def test_no_isoform_covers_the_position_yields_nothing(self):
         entries = {
             "Q92834": {"sequence": "M" * 1020, "isoforms": ["Q92834-6"]},

@@ -92,9 +92,10 @@ class ProteinRegionProvider:
         get_protein_region()'s record, or {} when UniProt has nothing to answer with (no
         accession for this gene, no features - an honest gap, see module docstring).
 
-        Raises FetchError when the gene's accession could not be looked up (TogoID
-        unreachable, or not in the offline cache): the caller records that as a provider
-        failure, and the measurement record still stands without the relevance fields.
+        Raises FetchError when the gene's accession or its UniProt entry could not be
+        looked up (TogoID or UniProt unreachable, or not in the offline cache): the caller
+        records that as a provider failure, and the measurement record still stands
+        without the relevance fields.
         """
         accession = fetch_uniprot_accession(self.client, gene)
         if not accession:

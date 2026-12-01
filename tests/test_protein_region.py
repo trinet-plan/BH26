@@ -28,13 +28,15 @@ class FakeClient:
     makes the TogoID request fail the way CachedHttpClient does."""
 
     def __init__(self, consequences, length=213, protein_id="ENSP00000256474", uniprot_features=(),
-                 accession=None, togoid_error=None):
+                 accession=None, togoid_error=None, uniprot_error=None, uniprot_body=None):
         self.consequences = consequences
         self.length = length
         self.protein_id = protein_id
         self.uniprot_features = list(uniprot_features)
         self.accession = accession
         self.togoid_error = togoid_error
+        self.uniprot_error = uniprot_error
+        self.uniprot_body = uniprot_body
         self.urls = []
 
     def fetch(self, url, *, response_format="json", **kwargs):
@@ -45,7 +47,9 @@ class FakeClient:
             gene = url.split("ids=", 1)[1].split("&", 1)[0]
             body = {"results": [[gene, self.accession]] if self.accession else []}
         elif "rest.uniprot.org" in url:
-            body = {"features": self.uniprot_features}
+            if self.uniprot_error is not None:
+                raise self.uniprot_error
+            body = self.uniprot_body if self.uniprot_body is not None else {"features": self.uniprot_features}
         elif "/lookup/id/" in url:
             translation = ({"length": self.length, "id": self.protein_id}
                            if self.length is not None else None)
@@ -105,6 +109,18 @@ class ProteinRegionTests(unittest.TestCase):
         self.assertNotIn("region_biologically_relevant", records[0])
         with self.assertRaises(FetchError):
             provider.get_region_relevance("MYBPC3", 204, 213)
+
+    def test_an_unreachable_or_malformed_uniprot_entry_raises_instead_of_answering_empty(self):
+        """Same rule one step later: the accession is known, but its UniProt entry could
+        not be read. Before 2026-12-01 this came back as {} - silently no NF04/NF06 answer
+        and no failure recorded."""
+        for kwargs in ({"uniprot_error": FetchError("OFFLINE_CACHE_MISS:test")},
+                       {"uniprot_body": ["not", "an", "entry"]}):
+            with self.subTest(**{k: str(v) for k, v in kwargs.items()}):
+                provider = ProteinRegionProvider(
+                    FakeClient([consequence(exon="3/3")], accession="P40337", **kwargs), "116")
+                with self.assertRaises(FetchError):
+                    provider.get_region_relevance("MYBPC3", 204, 213)
 
     def test_a_named_domain_overlapping_the_lost_interval_sets_nf04(self):
         record = self.region(
