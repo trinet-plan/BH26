@@ -40,7 +40,7 @@ import json
 import os
 from pathlib import Path
 
-from acmg_pipeline.atomic_write import write_text_atomically
+from acmg_pipeline.atomic_write import oldest_first, write_text_atomically
 
 
 class DiskBackedLLMCache:
@@ -101,6 +101,5 @@ class DiskBackedLLMCache:
         files = list(self.directory.glob("*.json"))
         if len(files) <= self.max_files:
             return
-        files.sort(key=lambda p: p.stat().st_mtime)
-        for path in files[: self.evict_batch]:
+        for path in oldest_first(files)[: self.evict_batch]:
             path.unlink(missing_ok=True)

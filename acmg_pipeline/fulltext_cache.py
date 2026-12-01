@@ -49,7 +49,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from acmg_pipeline.atomic_write import write_text_atomically
+from acmg_pipeline.atomic_write import oldest_first, write_text_atomically
 
 
 class DiskBackedFullTextCache:
@@ -103,8 +103,7 @@ class DiskBackedFullTextCache:
         files = list(self.directory.glob("*.json"))
         if len(files) <= self.max_files:
             return
-        files.sort(key=lambda p: p.stat().st_mtime)  # oldest first
-        for stale in files[: self.evict_batch]:
+        for stale in oldest_first(files)[: self.evict_batch]:
             stale.unlink(missing_ok=True)
 
     def __len__(self) -> int:

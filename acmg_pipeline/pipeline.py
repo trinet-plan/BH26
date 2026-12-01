@@ -29,7 +29,8 @@ OpenAI-compatible client) as-is, and wires together the following:
 import asyncio
 import json
 import re
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -193,14 +194,45 @@ def _log_path() -> Path:
     return LOG_DIR / f"ps3bs3_run_{datetime.now():%Y%m%d_%H%M%S}.log"
 
 
+# While judge_single_paper() runs, its show()/log() lines are collected here and written as
+# one block when the paper is done, so two papers judged at the same time never interleave
+# their lines. Tasks started inside (the full-text fetch's) inherit the same buffer.
+_paper_lines: ContextVar[list[tuple[bool, str]] | None] = ContextVar("pipeline_paper_lines", default=None)
+
+
 def log(text: str = ""):
+    buffer = _paper_lines.get()
+    if buffer is not None:
+        buffer.append((False, text))
+        return
     with _log_path().open("a", encoding="utf-8") as f:
         f.write(text + "\n")
 
 
 def show(text: str):
+    buffer = _paper_lines.get()
+    if buffer is not None:
+        buffer.append((True, text))
+        return
     print(text)
     log(text)
+
+
+@contextmanager
+def _paper_block():
+    """Hold this paper's show()/log() lines and write them together on the way out."""
+    buffer: list[tuple[bool, str]] = []
+    token = _paper_lines.set(buffer)
+    try:
+        yield
+    finally:
+        _paper_lines.reset(token)
+        if buffer:
+            shown = [text for is_shown, text in buffer if is_shown]
+            if shown:
+                print("\n".join(shown))
+            with _log_path().open("a", encoding="utf-8") as f:
+                f.write("".join(text + "\n" for _is_shown, text in buffer))
 
 
 # ---------------------------------------------------------------------------
@@ -221,7 +253,56 @@ def show(text: str):
 # been tested against the real PubMed MCP server (unreachable from this
 # sandbox).
 
+#
+# [Rate limit - found 2026-10 on the unmerged fix/reproducible-records branch]
+#   The PubMed MCP server answers a burst of requests with a valid-looking tool result whose
+#   body is {"code": "RATE_LIMIT_EXCEEDED", "details": {"retryAfter": 2}} instead of data.
+#   Every caller read that as "no such field" - fetch_full_text() logged "Failed to parse the
+#   full-text fetch result ... 'articles'" and fell back to the abstract - so a throttled call
+#   quietly weakened the evidence instead of failing. call_tool_safe() therefore waits out a
+#   rate-limited reply and asks again, so callers only see real answers (or, after
+#   MCP_RATE_LIMIT_RETRIES tries, the throttle reply, as before).
+
+MCP_RATE_LIMIT_RETRIES = 6
+# Added to the server's retryAfter, once more per attempt, so retries spread out.
+MCP_RATE_LIMIT_BACKOFF_SEC = 0.5
+
+
+def _rate_limit_retry_after(result) -> float | None:
+    """Seconds the server asks us to wait if `result` is its RATE_LIMIT_EXCEEDED reply, else None."""
+    for block in getattr(result, "content", None) or []:
+        text = getattr(block, "text", None)
+        # A real payload (an article's full text) is large; the throttle reply is tiny.
+        if not isinstance(text, str) or len(text) > 2000 or "RATE_LIMIT_EXCEEDED" not in text:
+            continue
+        try:
+            body = json.loads(text)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(body, dict) and body.get("code") == "RATE_LIMIT_EXCEEDED":
+            try:
+                return max(0.0, float((body.get("details") or {}).get("retryAfter", 2)))
+            except (TypeError, ValueError):
+                return 2.0
+    return None
+
+
 async def call_tool_safe(mcp: ClientSession, name: str, arguments: dict):
+    for attempt in range(MCP_RATE_LIMIT_RETRIES + 1):
+        result = await _call_tool_once(mcp, name, arguments)
+        retry_after = _rate_limit_retry_after(result)
+        if retry_after is None:
+            return result
+        if attempt == MCP_RATE_LIMIT_RETRIES:
+            show(f"  [PubMed MCP] still rate limited on {name} after {MCP_RATE_LIMIT_RETRIES} retries; giving up")
+            return result
+        wait = retry_after + MCP_RATE_LIMIT_BACKOFF_SEC * (attempt + 1)
+        show(f"  [PubMed MCP] rate limited on {name}; retrying in {wait:.1f}s "
+             f"(attempt {attempt + 1}/{MCP_RATE_LIMIT_RETRIES})")
+        await asyncio.sleep(wait)
+
+
+async def _call_tool_once(mcp: ClientSession, name: str, arguments: dict):
     try:
         return await mcp.call_tool(name, arguments)
     except RuntimeError as e:
@@ -298,8 +379,8 @@ async def _fetch_full_text_uncached(mcp: ClientSession, pmid: str) -> tuple[str 
     convert_task = asyncio.create_task(
         call_tool_safe(mcp, "convert_article_ids", {"ids": [pmid], "id_type": "pmid"}))
     # Started now, alongside convert_task, not after it - see this function's own
-    # docstring. Cancelled in `finally` below if the PMC path already answered and
-    # this turns out not to be needed.
+    # docstring. If the PMC path answers and this turns out not to be needed, `finally`
+    # below still lets it finish (see _drain()) rather than cancelling it.
     abstract_task = asyncio.create_task(_fetch_abstract(mcp, pmid))
 
     try:
@@ -366,8 +447,30 @@ async def _fetch_full_text_uncached(mcp: ClientSession, pmid: str) -> tuple[str 
 
         return None, f"{unavailable_reason} Abstract fallback also unavailable ({abstract_note}). Judgment marked insufficient_data."
     finally:
-        if not abstract_task.done():
-            abstract_task.cancel()
+        await _drain(abstract_task)
+
+
+# How long a speculative request that is no longer needed may take to finish on its own.
+DRAIN_TIMEOUT_SEC = 60.0
+
+
+async def _drain(task: asyncio.Task) -> None:
+    """Let `task` finish (up to DRAIN_TIMEOUT_SEC) instead of cancelling it; ignore its outcome.
+
+    Cancelling the speculative abstract request only abandoned the waiter: its MCP request
+    was still in flight, and when the caller then closed its session (pp4_literature_search
+    and pp1_segregation_search each open their own) the late reply hit a closed stream and
+    the close raised ExceptionGroup(ClosedResourceError) - seen twice in ordinary sequential
+    runs, killing the whole pipeline. This runs on every path out of the fetch, errors
+    included. Only a request that is still not done after the time limit is cancelled.
+    """
+    if not task.done():
+        await asyncio.wait({task}, timeout=DRAIN_TIMEOUT_SEC)
+        if not task.done():
+            task.cancel()
+            await asyncio.wait({task})
+    if not task.cancelled():
+        task.exception()  # retrieved, so an unused failure is not reported as never retrieved
 
 
 async def _fetch_abstract(mcp: ClientSession, pmid: str) -> tuple[str | None, str]:
@@ -468,18 +571,21 @@ async def judge_single_paper(
     produced, keyed by engine and paper. Two criteria that share an engine (PS3 and BS3 share
     one prompt) then read the paper once and only finalize it separately - one LLM call per
     paper, and both criteria judge the same answer instead of two independent samples.
+
+    Everything this paper prints and logs is written as one block when it is done.
     """
-    show(f"\n--- PMID:{pmid} [{criterion}] ---")
-    key = (engine.name, pmid, gene, hgvsc, hgvsp)
-    outcome = paper_outcomes.get(key) if paper_outcomes is not None else None
-    if outcome is None:
-        outcome = await _read_paper(engine, mcp, pmid, gene, hgvsc, hgvsp, equivalents,
-                                    full_text_cache=full_text_cache, llm_cache=llm_cache)
-        if paper_outcomes is not None:
-            paper_outcomes[key] = outcome
-    else:
-        show(f"  [reused] PMID:{pmid} was already read for {engine.name} in this job - no new LLM call")
-    return _finalize_paper(engine, outcome, pmid, gene, vcep_name, criterion)
+    with _paper_block():
+        show(f"\n--- PMID:{pmid} [{criterion}] ---")
+        key = (engine.name, pmid, gene, hgvsc, hgvsp)
+        outcome = paper_outcomes.get(key) if paper_outcomes is not None else None
+        if outcome is None:
+            outcome = await _read_paper(engine, mcp, pmid, gene, hgvsc, hgvsp, equivalents,
+                                        full_text_cache=full_text_cache, llm_cache=llm_cache)
+            if paper_outcomes is not None:
+                paper_outcomes[key] = outcome
+        else:
+            show(f"  [reused] PMID:{pmid} was already read for {engine.name} in this job - no new LLM call")
+        return _finalize_paper(engine, outcome, pmid, gene, vcep_name, criterion)
 
 
 async def _read_paper(
