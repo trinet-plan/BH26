@@ -105,7 +105,7 @@ from ga4gh.va_spec.base.core import Agent, Contribution, Direction, Document, Ev
 from ga4gh.va_spec.base.enums import System
 
 from acmg_pipeline.common import (
-    AggregatedJudgment, CuratorHint, PaperContribution,
+    AggregatedJudgment, CuratorHint, MatchStatus, PaperContribution,
     is_not_clear, relevant_contributions, strength_tier_from_paper_count,
 )
 from acmg_pipeline.constants import (  # default_strength is re-exported
@@ -438,6 +438,25 @@ def _strength_blocks(
     return strength, outcome, disclosure
 
 
+def _paper_description(judgment) -> str | None:
+    """Why this paper was judged the way it was, for the curator reading the line.
+
+    The LLM's rationale when it gave one. The prompts tell it to leave everything after an
+    unsuccessful variant match empty, and newer models do exactly that (2026-12-01: Qwen and
+    GLM left 9 of 10 PS3/BS3 rationales empty, gemma 0-1), so the reader saw no reason at
+    all. In that case the variant-matching note says why the paper does not count.
+    """
+    rationale = (getattr(getattr(judgment, "overall_evidence", None), "rationale", "") or "").strip()
+    if rationale:
+        return rationale
+    matching = getattr(judgment, "variant_matching", None)
+    notes = (getattr(matching, "notes", "") or "").strip()
+    if getattr(matching, "match_status", None) == MatchStatus.UNSUCCESSFUL:
+        return f"The target variant was not found in this paper: {notes}" if notes else (
+            "The target variant was not found in this paper.")
+    return notes or None
+
+
 def build_paper_evidence_line(contribution: PaperContribution, criterion: str, index: int) -> EvidenceLine:
     """Builds the nested, per-paper EvidenceLine for one PaperContribution."""
     result = contribution.result
@@ -449,7 +468,7 @@ def build_paper_evidence_line(contribution: PaperContribution, criterion: str, i
         id=f"evline:paper-{index}-{contribution.pmid}",
         directionOfEvidenceProvided=_direction_of_evidence(result.effective_direction, criterion),
         reportedIn=[_document(contribution.pmid)],
-        description=result.judgment.overall_evidence.rationale or None,
+        description=_paper_description(result.judgment),
         extensions=extensions,
     )
 
