@@ -15,13 +15,14 @@ API層とパイプライン担当者(別の人)との唯一の境界(doc/docker_
 
 from __future__ import annotations
 
+import copy
 import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
 from acmg_pipeline.classification import CriterionEvidence, Strength, classify
-from acmg_pipeline.clinical_note import extract_clinical_note
+from acmg_pipeline.clinical_note import ClinicalNoteExtraction, extract_clinical_note, mark_hpo_ids_verified
 from acmg_pipeline.constants import ALL_ACMG_CODES, LITERATURE_CODES, CriterionStatus
 from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.pipeline import evaluate_selected_criteria, evaluate_variant_evidence_lines
@@ -94,6 +95,7 @@ async def run_pipeline(
     vcep_name: str | None = None,
     full_text_cache=None,
     llm_cache=None,
+    extraction: ClinicalNoteExtraction | None = None,
 ) -> PipelineOutput:
     """Evaluate 19 implemented and 9 UNKNOWN stub criteria in ACMG order.
 
@@ -103,10 +105,21 @@ async def run_pipeline(
     because hpo_mondo_extraction requires VLLM_BASE_URL/VLLM_API_KEY at
     import time, the same reason clinical_note.py lazily imports
     clinical_extraction.py instead of importing it at module load.
+
+    `extraction` lets a caller that already holds structured case data (the ExpertBoard app,
+    spec I2/I3: no free clinical text) skip the LLM extraction of `clinical_note`. A
+    condition_id it supplies is kept as is; otherwise its diagnosis is resolved to MONDO the
+    same way as an extracted one.
     """
-    extraction = extract_clinical_note(clinical_note)
     from acmg_pipeline import hpo_mondo_extraction
-    extraction = await hpo_mondo_extraction.resolve_diagnosis_mondo(extraction, clinical_note)
+    if extraction is None:
+        extraction = extract_clinical_note(clinical_note)
+        extraction = await hpo_mondo_extraction.resolve_diagnosis_mondo(extraction, clinical_note)
+    else:
+        # A person chose these HPO ids; keep them rather than re-deriving them from the labels.
+        extraction = mark_hpo_ids_verified(copy.deepcopy(extraction))
+        if extraction.condition_id is None and extraction.diagnosis:
+            extraction = await hpo_mondo_extraction.resolve_diagnosis_mondo(extraction)
     lines = await evaluate_variant_evidence_lines(
         variant, extraction,
         automated_config=load_automated_config(),

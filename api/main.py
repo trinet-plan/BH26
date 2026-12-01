@@ -16,6 +16,7 @@ from contextlib import AsyncExitStack
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from pydantic import BaseModel
 
+from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.constants import ALL_ACMG_CODES
 from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.pipeline import connect_pubmed
@@ -35,6 +36,10 @@ app = FastAPI(title="ACMG判定API")
 class ClassifyCriteriaRequest(BaseModel):
     vcf: str
     clinical_note: str = ""
+    # Structured case data in ClinicalNoteExtraction's JSON shape. When given, the pipeline
+    # uses it instead of extracting one from clinical_note with the LLM (ExpertBoard sends
+    # structured input only, spec I3).
+    extraction: dict | None = None
 
 
 class EvidenceLineByTargetCriteriaRequest(BaseModel):
@@ -69,14 +74,15 @@ def describe_failure(exc: BaseException) -> dict:
     return error
 
 
-async def _execute_classify_job(job_id: str, record, clinical_note: str, gene: str, hgvsc: str, hgvsp: str) -> None:
+async def _execute_classify_job(job_id: str, record, clinical_note: str, gene: str, hgvsc: str, hgvsp: str,
+                                extraction: ClinicalNoteExtraction | None = None) -> None:
     mark_running(job_id)
     try:
         async with AsyncExitStack() as stack:
             mcp = await connect_pubmed(stack)
             output = await run_pipeline(
                 record, clinical_note,
-                mcp=mcp, erepo_client=ERepoClient(),
+                mcp=mcp, erepo_client=ERepoClient(), extraction=extraction,
             )
         va_spec = build_variant_statement(output, gene=gene, hgvsc=hgvsc, hgvsp=hgvsp)
     except Exception as e:
@@ -95,7 +101,10 @@ def submit_classify_criteria(request: ClassifyCriteriaRequest, background_tasks:
     """全28基準を評価し、ACMG分類(P/LP/VUS/LB/B)まで出す。常に非同期(job_id + polling)。"""
     try:
         record = parse_request_vcf(request.vcf)
-    except ValueError as e:
+        extraction = (
+            ClinicalNoteExtraction.from_json(request.extraction) if request.extraction is not None else None
+        )
+    except (ValueError, KeyError, TypeError) as e:
         raise HTTPException(status_code=400, detail=str(e))
 
     gene = record.info.get("GENE", "")
@@ -104,7 +113,7 @@ def submit_classify_criteria(request: ClassifyCriteriaRequest, background_tasks:
     job = create_job(variant={"gene": gene, "hgvsc": hgvsc, "hgvsp": hgvsp})
     background_tasks.add_task(
         _execute_classify_job, job.job_id, record, request.clinical_note,
-        gene, hgvsc, hgvsp,
+        gene, hgvsc, hgvsp, extraction,
     )
     return {"job_id": job.job_id, "status": job.status, "poll_url": f"/v1/classify_criteria/{job.job_id}"}
 

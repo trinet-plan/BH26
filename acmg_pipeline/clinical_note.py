@@ -37,6 +37,10 @@ from typing import Optional
 class ClinicalFeature:
     label: str
     hpo_id: Optional[str] = None  # e.g. "HP:0001639"; None if not confidently known
+    # True when hpo_id came from structured input a person chose (the ExpertBoard app), not from
+    # the LLM reading a note. normalize_hpo() keeps such ids instead of re-deriving them from
+    # the label. Never read from JSON, so an LLM's output cannot set it.
+    hpo_id_verified: bool = False
 
     @staticmethod
     def from_json(data: dict) -> "ClinicalFeature":
@@ -184,6 +188,16 @@ class ClinicalNoteExtraction:
             diagnosis=data.get("diagnosis"),
             condition_id=data.get("condition_id"),
         )
+
+
+def mark_hpo_ids_verified(extraction: ClinicalNoteExtraction) -> ClinicalNoteExtraction:
+    """Mark every HPO id already present as chosen by a person (structured input)."""
+    features = list(extraction.proband.phenotype.clinical_features)
+    for relative in extraction.family.relatives:
+        features.extend(relative.clinical_features)
+    for feature in features:
+        feature.hpo_id_verified = feature.hpo_id is not None
+    return extraction
 
 
 def extract_clinical_note(text: str) -> ClinicalNoteExtraction:

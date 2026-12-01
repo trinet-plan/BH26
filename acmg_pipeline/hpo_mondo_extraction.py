@@ -641,10 +641,12 @@ async def normalize_hpo(
     """
     Return a deep-copied ClinicalNoteExtraction with ClinicalFeature.hpo_id filled.
 
-    The original source-grounded ClinicalFeature.label is never replaced.
+    The original source-grounded ClinicalFeature.label is never replaced. A feature whose
+    hpo_id_verified is set (a person chose the id in structured input) keeps its id and is not
+    looked up again.
     """
     result = copy.deepcopy(extraction)
-    features = _all_features(result)
+    features = [f for f in _all_features(result) if not f.hpo_id_verified]
     resolved = await resolve_hpo_labels([feature.label for feature in features])
 
     for feature in features:
