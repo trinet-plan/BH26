@@ -78,5 +78,71 @@ class ConflictReasoningTests(unittest.TestCase):
         self.assertEqual(result.effective_direction, ps3_bs3.OverallDirection.PS3)
 
 
+_BS3_ANSWER = {
+    "variant_matching": {"match_status": "matched", "match_type": "hgvsc", "confidence": "high",
+                         "notes": ""},
+    "experiments": [{
+        "assay_type": "ATPase assay", "experimental_system": "purified protein",
+        "readout": "ATPase rate", "comparator": "wild-type protein",
+        "result_direction": "functionally_normal",
+        "key_findings": ["ATPase rate 98% of wild type (n=4, p=0.71)"],
+    }],
+    "multiple_assay_types_in_paper": False,
+    "single_study_only": True,
+    "overall_evidence": {"direction": "BS3", "strength_hint": "not_clear",
+                         "rationale": "Activity is comparable to wild type."},
+}
+
+
+def test_ps3_and_bs3_make_one_llm_call_per_paper():
+    """PS3 and BS3 share one prompt: each paper is read once and finalized per criterion."""
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+
+    from acmg_pipeline import pipeline
+    from acmg_pipeline.clinical_note import ClinicalNoteExtraction
+    from acmg_pipeline.vcf_record import VariantRecord
+
+    texts = {"1": "paper one", "2": "paper two", "3": None, "4": "paper four"}
+
+    async def fetch(mcp, pmid, cache=None):
+        return texts[pmid], f"note for {pmid}"
+
+    prompts = []
+
+    def llm(prompt, cache=None):
+        prompts.append(prompt)
+        if "paper four" in prompt:
+            return {"not": "the schema"}, {"elapsed_sec": 0.0, "prompt_tokens": 1,
+                                           "completion_tokens": 1}
+        return _BS3_ANSWER, {"elapsed_sec": 0.0, "prompt_tokens": 1, "completion_tokens": 1}
+
+    variant = VariantRecord(chrom="14", pos=1, id=".", ref="G", alt="A", qual=".", filter="PASS",
+                            info={"GENE": "MYH7", "HGVSC": "c.1594T>C", "HGVSP": "p.Ser532Pro"})
+    with (
+        patch.object(pipeline, "resolve_pmids_for_variant",
+                     new=AsyncMock(return_value=(list(texts), "erepo"))),
+        patch.object(pipeline, "fetch_full_text", new=fetch),
+        patch.object(pipeline, "call_llm_for_judgment", new=llm),
+    ):
+        results = asyncio.run(pipeline.judge_variant_from_shared_input(
+            variant, ClinicalNoteExtraction(), object(), object(), criteria=("PS3", "BS3")))
+
+    # Three papers have text; paper 3 has none and is never sent to the LLM.
+    assert len(prompts) == 3
+    assert len(set(prompts)) == 3
+    for code in ("PS3", "BS3"):
+        contributions = results[code].contributions
+        # Paper 4's answer did not parse: dropped for both criteria, as before.
+        assert [c.pmid for c in contributions] == ["1", "2", "3"]
+        placeholder = contributions[2].result
+        assert placeholder.judgment.variant_matching.match_status == MatchStatus.UNSUCCESSFUL
+        assert placeholder.effective_direction == ps3_bs3.OverallDirection.NOT_CLEAR
+    # Both criteria judged the same answer, so they agree about every paper.
+    assert results["PS3"].contributions[0].result.judgment is results["BS3"].contributions[0].result.judgment
+    assert results["BS3"].aggregated_direction == ps3_bs3.OverallDirection.BS3
+    assert results["PS3"].aggregated_direction == ps3_bs3.OverallDirection.BS3
+
+
 if __name__ == "__main__":
     unittest.main()

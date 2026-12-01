@@ -39,7 +39,7 @@
         "requestedModel": "golden-requested-model",
         "servedModels": [
           {
-            "calls": 18,
+            "calls": 14,
             "model": "golden-fake-llm"
           }
         ],

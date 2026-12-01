@@ -475,6 +475,19 @@ def call_llm_for_judgment(prompt: str, cache=None) -> tuple[dict, dict]:
 # that paper could not be used at all); judge_variant() calls it once per
 # PMID and then runs aggregate_multi_paper_results() over the results.
 
+class _PaperOutcome:
+    """What reading one paper produced, before any criterion-specific finalize().
+
+    Exactly one of these holds: `unavailable_note` (no text could be fetched),
+    `judgment` (the parsed LLM answer), or neither (the LLM call or the parse
+    failed - the paper contributes nothing).
+    """
+
+    def __init__(self, judgment=None, unavailable_note: str | None = None):
+        self.judgment = judgment
+        self.unavailable_note = unavailable_note
+
+
 async def judge_single_paper(
     engine: JudgmentEngine,
     mcp: ClientSession,
@@ -487,31 +500,45 @@ async def judge_single_paper(
     criterion: str,
     full_text_cache: dict[str, tuple[str | None, str]] | None = None,
     llm_cache=None,
+    paper_outcomes: dict | None = None,
 ) -> PaperContribution | None:
-    show(f"\n--- PMID:{pmid} ---")
+    """Judge one paper for one criterion: read it (fetch, prompt, LLM, parse), then finalize.
 
+    `paper_outcomes`, when passed, is a per-job dict that remembers what reading each paper
+    produced, keyed by engine and paper. Two criteria that share an engine (PS3 and BS3 share
+    one prompt) then read the paper once and only finalize it separately - one LLM call per
+    paper, and both criteria judge the same answer instead of two independent samples.
+    """
+    show(f"\n--- PMID:{pmid} [{criterion}] ---")
+    key = (engine.name, pmid, gene, hgvsc, hgvsp)
+    outcome = paper_outcomes.get(key) if paper_outcomes is not None else None
+    if outcome is None:
+        outcome = await _read_paper(engine, mcp, pmid, gene, hgvsc, hgvsp, equivalents,
+                                    full_text_cache=full_text_cache, llm_cache=llm_cache)
+        if paper_outcomes is not None:
+            paper_outcomes[key] = outcome
+    else:
+        show(f"  [reused] PMID:{pmid} was already read for {engine.name} in this job - no new LLM call")
+    return _finalize_paper(engine, outcome, pmid, gene, vcep_name, criterion)
+
+
+async def _read_paper(
+    engine: JudgmentEngine,
+    mcp: ClientSession,
+    pmid: str,
+    gene: str,
+    hgvsc: str,
+    hgvsp: str,
+    equivalents: list[str],
+    full_text_cache: dict[str, tuple[str | None, str]] | None = None,
+    llm_cache=None,
+) -> _PaperOutcome:
+    """Fetch the paper, build the engine's prompt, call the LLM and parse its answer."""
     full_text, note = await fetch_full_text(mcp, pmid, cache=full_text_cache)
     show(f"[Full text] {note}")
     if not full_text:
         show(f"  -> Full text unavailable; PMID:{pmid} contributes no evidence (skipping the LLM call)")
-        # Still return a PaperContribution (not None) so this PMID and the
-        # reason it could never be evaluated survive into the aggregation
-        # and the VA-Spec output's curatorHints, instead of silently
-        # vanishing. match_status=UNSUCCESSFUL keeps it correctly excluded
-        # from the "relevant" (usable-evidence) set in aggregate_multi_
-        # paper_results, so it never counts toward direction agreement or
-        # the paper-count strength heuristic - it only adds a record of
-        # "this paper was cited but could not be read."
-        placeholder_judgment = types.SimpleNamespace(
-            variant_matching=VariantMatchingResult(match_status=MatchStatus.UNSUCCESSFUL, notes=note),
-            overall_evidence=types.SimpleNamespace(direction=engine.not_clear, rationale=note),
-        )
-        result = FinalResult(
-            judgment=placeholder_judgment,
-            curator_hints=[CuratorHint("info", f"Full text could not be obtained for PMID:{pmid}: {note}")],
-            effective_direction=engine.not_clear,
-        )
-        return PaperContribution(pmid=pmid, result=result)
+        return _PaperOutcome(unavailable_note=note)
 
     # engine.build_prompt() takes (variant, clinical_note, full_text) as of
     # h.muroda's 2026-09-16 "unify criterion input interfaces" refactor
@@ -535,7 +562,7 @@ async def judge_single_paper(
         raw_json, stats = call_llm_for_judgment(prompt, cache=llm_cache)
     except Exception as e:
         show(f"  -> Error during the LLM call / JSON parsing: {e}")
-        return None
+        return _PaperOutcome()
 
     cache_note = " [llm_cache hit - no LLM call made]" if stats.get("cache_hit") else ""
     show(f"[LLM response] {stats['elapsed_sec']:.1f}s, "
@@ -547,8 +574,43 @@ async def judge_single_paper(
     except Exception as e:
         show(f"  -> Failed to parse the structured output: {e} (the LLM may not have followed the schema)")
         show(f"     Raw JSON (first 500 chars): {json.dumps(raw_json, ensure_ascii=False)[:500]}")
+        return _PaperOutcome()
+    return _PaperOutcome(judgment=judgment)
+
+
+def _finalize_paper(
+    engine: JudgmentEngine,
+    outcome: _PaperOutcome,
+    pmid: str,
+    gene: str,
+    vcep_name: str | None,
+    criterion: str,
+) -> PaperContribution | None:
+    """Turn what reading a paper produced into this criterion's PaperContribution."""
+    if outcome.unavailable_note is not None:
+        note = outcome.unavailable_note
+        # Still return a PaperContribution (not None) so this PMID and the
+        # reason it could never be evaluated survive into the aggregation
+        # and the VA-Spec output's curatorHints, instead of silently
+        # vanishing. match_status=UNSUCCESSFUL keeps it correctly excluded
+        # from the "relevant" (usable-evidence) set in aggregate_multi_
+        # paper_results, so it never counts toward direction agreement or
+        # the paper-count strength heuristic - it only adds a record of
+        # "this paper was cited but could not be read."
+        placeholder_judgment = types.SimpleNamespace(
+            variant_matching=VariantMatchingResult(match_status=MatchStatus.UNSUCCESSFUL, notes=note),
+            overall_evidence=types.SimpleNamespace(direction=engine.not_clear, rationale=note),
+        )
+        result = FinalResult(
+            judgment=placeholder_judgment,
+            curator_hints=[CuratorHint("info", f"Full text could not be obtained for PMID:{pmid}: {note}")],
+            effective_direction=engine.not_clear,
+        )
+        return PaperContribution(pmid=pmid, result=result)
+    if outcome.judgment is None:
         return None
 
+    judgment = outcome.judgment
     result = engine.finalize(judgment, gene=gene, vcep_name=vcep_name, criterion=criterion, pmid=pmid)
 
     show(f"LLM's raw judgment: direction = {judgment.overall_evidence.direction.value}")
@@ -574,6 +636,7 @@ async def judge_variant(
     ground_truth: str | None = None,
     full_text_cache: dict[str, tuple[str | None, str]] | None = None,
     llm_cache=None,
+    paper_outcomes: dict | None = None,
 ) -> AggregatedJudgment:
     """
     Judges a variant using ALL of the given PMIDs (not just the first one),
@@ -607,14 +670,18 @@ async def judge_variant(
     correctly (falls through to not_clear with an explanatory hint), so
     there is no separate early-return branch here for "no paper yielded
     usable output".
+
+    `paper_outcomes` is passed through to judge_single_paper(): give every
+    judge_variant() call of one job the same dict, and criteria sharing an
+    engine read each paper once (see judge_variant_from_shared_input()).
     """
-    show(f"\n{'='*70}\n[{engine.name}] {gene} {hgvsc} ({hgvsp}) - {len(pmids)} paper(s): {', '.join(pmids)}\n{'='*70}")
+    show(f"\n{'='*70}\n[{engine.name} as {criterion}] {gene} {hgvsc} ({hgvsp}) - {len(pmids)} paper(s): {', '.join(pmids)}\n{'='*70}")
 
     contributions = []
     for pmid in pmids:
         contribution = await judge_single_paper(
             engine, mcp, pmid, gene, hgvsc, hgvsp, equivalents, vcep_name, criterion,
-            full_text_cache=full_text_cache, llm_cache=llm_cache,
+            full_text_cache=full_text_cache, llm_cache=llm_cache, paper_outcomes=paper_outcomes,
         )
         if contribution is not None:
             contributions.append(contribution)
@@ -846,13 +913,18 @@ async def judge_variant_from_shared_input(
     if not pmids:
         return {}
 
+    # PS3 and BS3 share one engine and one prompt: each paper is read (fetched, prompted,
+    # answered by the LLM, parsed) once for both, and only finalized and aggregated per
+    # criterion. Two separate LLM calls would be two independent samples of the same
+    # question, and PS3 and BS3 could then disagree about the same paper.
+    paper_outcomes: dict = {}
     results: dict[str, AggregatedJudgment] = {}
     for criterion in criteria:
         engine = ENGINE_BY_CRITERION[criterion]
         results[criterion] = await judge_variant(
             engine, mcp, pmids=pmids, gene=gene, hgvsc=hgvsc, hgvsp=hgvsp,
             equivalents=equivalents, vcep_name=vcep_name, criterion=criterion,
-            full_text_cache=full_text_cache, llm_cache=llm_cache,
+            full_text_cache=full_text_cache, llm_cache=llm_cache, paper_outcomes=paper_outcomes,
         )
     return results
 
