@@ -14,9 +14,10 @@ class FetchError(ValueError):
     """Data unavailable; callers must not interpret this as a negative observation."""
 
 
-def canonical_json(value):
+def canonical_json(value, *, allow_nan=False):
+    """Compact, key-sorted JSON for hashing. NaN/Infinity raise unless allow_nan is set."""
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
-                      allow_nan=False)
+                      allow_nan=allow_nan)
 
 
 class CachedHttpClient:

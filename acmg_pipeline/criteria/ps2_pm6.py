@@ -29,6 +29,7 @@ from __future__ import annotations
 from acmg_pipeline.classification import CriterionEvidence, Strength
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.constants import CriterionStatus
+from acmg_pipeline.export import build_criterion_evidence_line
 from acmg_pipeline.vcf_record import VariantRecord
 
 
@@ -117,80 +118,10 @@ def evaluate(
 def build_evidence_line(code: str, evidence: CriterionEvidence, variant: VariantRecord) -> dict:
     """Convert one PS2/PM6 CriterionEvidence into a real VA-Spec EvidenceLine.
 
-    Mirrors pp1_bs4_pp4_engine.build_evidence_line() closely (same 28-line
-    document, same UNKNOWN-reported-as-not_met-with-a-curatorHint
-    convention - see that function's own docstring for why), differing
-    only in the method name/description, which describes de novo status
-    rather than family segregation / phenotype specificity.
+    The same builder as pp1_bs4_pp4_engine.build_evidence_line() (same 28-line
+    document, same UNKNOWN-reported-as-not_met-with-a-curatorHint convention -
+    see export.build_criterion_evidence_line()), differing only in the method
+    name, which describes de novo status rather than family segregation /
+    phenotype specificity.
     """
-    from acmg_pipeline.export import (
-        ACMG_2015_METHOD_DOCUMENT, _variant_identity, build_reference_extensions,
-        evidence_line_id, validate_integrated_line,
-    )
-    from acmg_pipeline.automated_va_spec import details_as_extensions
-    from acmg_pipeline.classification import PATHOGENIC_CODES
-    from ga4gh.core.models import Extension
-    from ga4gh.va_spec.base.core import Direction, EvidenceLine, Method
-
-    gene, _hgvsc, safe_hgvsc = _variant_identity(variant)
-    status = evidence.status
-
-    if status == CriterionStatus.MET:
-        direction = Direction.SUPPORTS if code in PATHOGENIC_CODES else Direction.DISPUTES
-        outcome_code = code if evidence.strength and evidence.strength.value == _default_strength(code) else f"{code}_{evidence.strength.value}"
-        evidence_outcome = {
-            "name": f"ACMG 2015 {code} criterion met",
-            "primaryCoding": {"system": "ACMG Guidelines, 2015", "code": outcome_code},
-        }
-        strength_block = {"primaryCoding": {"system": "ACMG Guidelines, 2015", "code": evidence.strength.value}}
-    elif status == CriterionStatus.NOT_MET:
-        direction = Direction.NEUTRAL
-        evidence_outcome = {
-            "name": f"ACMG 2015 {code} criterion not met",
-            "primaryCoding": {"system": "ACMG Guidelines, 2015", "code": f"{code}_not_met"},
-        }
-        strength_block = None
-    else:
-        direction = Direction.NEUTRAL
-        evidence_outcome = None
-        strength_block = None
-
-    curator_hints = []
-    reported_status = status
-    if status == CriterionStatus.UNKNOWN:
-        reported_status = CriterionStatus.NOT_MET
-        curator_hints.append({
-            "severity": "caution", "category": "unevaluated",
-            "message": f"{code} could not actually be evaluated from the "
-                       "available data (reported as not_met rather than left "
-                       "unknown).",
-        })
-    extensions = [Extension(**d) for d in details_as_extensions({"status": reported_status.value})]
-    if curator_hints:
-        extensions.append(Extension(name="curatorHints", value=curator_hints))
-    ref_extensions, reference_evidence_items = build_reference_extensions(code, variant)
-    extensions.extend(ref_extensions)
-
-    line = EvidenceLine(
-        id=evidence_line_id(code, gene, safe_hgvsc),
-        directionOfEvidenceProvided=direction,
-        description=evidence.source or None,
-        hasEvidenceItems=reference_evidence_items or None,
-        specifiedBy=Method(
-            methodType=code,
-            name=f"ACMG/AMP {code} assessment (de novo occurrence)",
-            reportedIn=ACMG_2015_METHOD_DOCUMENT,
-        ),
-        extensions=extensions,
-    )
-    payload = line.model_dump(mode="json", exclude_none=True)
-    if evidence_outcome is not None:
-        payload["evidenceOutcome"] = evidence_outcome
-    if strength_block is not None:
-        payload["strengthOfEvidenceProvided"] = strength_block
-    return validate_integrated_line(payload, code)
-
-
-def _default_strength(code: str) -> str:
-    from acmg_pipeline.export import default_strength
-    return default_strength(code)
+    return build_criterion_evidence_line(code, evidence, variant, "de novo occurrence")

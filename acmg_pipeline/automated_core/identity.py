@@ -73,6 +73,26 @@ def reconcile(record, candidates, reference):
     return result
 
 
+def identity_candidates(record, provider):
+    """Ask an identity provider (Ensembl) for the record's candidate, in the shape reconcile() takes.
+
+    A provider failure is not raised: it goes on the record's issues as
+    IDENTITY_PROVIDER_ERROR and no candidate is returned, so reconcile() reports the identity
+    as unavailable instead of the run stopping. FetchError is a ValueError.
+    """
+    try:
+        candidate, _annotation, _predictions = provider.map_record_with_evidence(record)
+    except ValueError as exc:
+        record["issues"].append(f"IDENTITY_PROVIDER_ERROR: {exc}")
+        return []
+    return [candidate]
+
+
+def reconcile_with_provider(record, provider):
+    """reconcile() the record against the provider's own candidate and reference."""
+    return reconcile(record, identity_candidates(record, provider), provider.reference)
+
+
 def evaluation_inputs(records):
     """Allowlist crossing the audit/evaluation boundary: never pass source_record or labels."""
     return [

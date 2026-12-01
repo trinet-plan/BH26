@@ -12,10 +12,16 @@ from ga4gh.va_spec.acmg_2015 import VariantPathogenicityEvidenceLine
 from jsonschema import Draft202012Validator, FormatChecker
 
 from acmg_pipeline.automated_core.models import CRITERIA
-from acmg_pipeline.constants import CriterionStatus
+from acmg_pipeline.constants import STRENGTH_TO_GA4GH, CriterionStatus
 
 
 SYSTEM = "ACMG Guidelines, 2015"
+# The ACMG/AMP 2015 guideline itself, cited as the source of every criterion's Method.
+ACMG_2015_CITATION = {
+    "name": "Richards et al., 2015, Genet Med.",
+    "doi": "10.1038/gim.2015.30",
+    "pmid": "25741868",
+}
 SCHEMA_VERSION = "1.0.1"
 SCHEMA_ID = ("https://w3id.org/ga4gh/schema/va-spec/1.0.1/acmg-2015/json/"
              "VariantPathogenicityEvidenceLine")
@@ -49,14 +55,6 @@ METHOD_TYPES = {
     "BP4": "In silico functional impact assessment",
     "BP6": "Reputable Source Assessment",
     "BP7": "Predicted silent variant assessment",
-}
-STRENGTHS = {
-    "stand_alone": "standalone",
-    "standalone": "standalone",
-    "very_strong": "very strong",
-    "strong": "strong",
-    "moderate": "moderate",
-    "supporting": "supporting",
 }
 
 
@@ -261,7 +259,7 @@ def assessment_details(result):
         "provenance": result.provenance,
     }
     # No `strength`/`evidenceOutcome` keys: for a MET line these are exactly
-    # STRENGTHS[result.strength] and result.evidence_outcome, i.e. the same
+    # STRENGTH_TO_GA4GH[result.strength] and result.evidence_outcome, i.e. the same
     # facts already on the standard top-level strengthOfEvidenceProvided/
     # evidenceOutcome fields, just unwrapped from their MappableConcept shape
     # - found alongside the `summary` duplication above, 2026-09-18. `direction`
@@ -459,9 +457,7 @@ def to_evidence_line(result):
             "methodType": method_type,
             "reportedIn": {
                 "type": "Document",
-                "name": "Richards et al., 2015, Genet Med.",
-                "doi": "10.1038/gim.2015.30",
-                "pmid": "25741868",
+                **ACMG_2015_CITATION,
                 "urls": ["https://pubmed.ncbi.nlm.nih.gov/25741868/"],
             },
         },
@@ -473,9 +469,9 @@ def to_evidence_line(result):
         ),
     }
     if status == CriterionStatus.MET:
-        if result.strength not in STRENGTHS:
+        if result.strength not in STRENGTH_TO_GA4GH:
             raise ValueError(f"Unknown evidence strength for {result.criterion}")
-        payload["strengthOfEvidenceProvided"] = concept(STRENGTHS[result.strength])
+        payload["strengthOfEvidenceProvided"] = concept(STRENGTH_TO_GA4GH[result.strength])
     references = list(dict.fromkeys(evidence_reference(item) for item in result.evidence))
     if references:
         payload["hasEvidenceItems"] = references

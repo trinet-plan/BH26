@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, field
 import re
 from typing import Optional
 
-from acmg_pipeline.constants import AUTOMATED_CRITERIA, CriterionStatus
+from acmg_pipeline.constants import AUTOMATED_CRITERIA, STRENGTH_ORDER, CriterionStatus
 
 
 CRITERIA = AUTOMATED_CRITERIA
@@ -74,7 +74,7 @@ class CriterionResult:
         if self.status != CriterionStatus.MET and self.strength is not None:
             raise ValueError("Only MET can carry applied strength; keep recommendations in metadata")
         if (self.criterion == "PVS1" and self.status == CriterionStatus.MET and
-                self.strength not in {"very_strong", "strong", "moderate", "supporting"}):
+                self.strength not in STRENGTH_ORDER):
             raise ValueError("PVS1 MET requires a supported applied strength")
 
     def to_dict(self):

@@ -1,11 +1,10 @@
 """Explicit calibration intervals, never vote counts or cross-predictor thresholds."""
 
-from acmg_pipeline.constants import CriterionStatus
+from acmg_pipeline.constants import STRENGTH_ORDER, CriterionStatus
 from acmg_pipeline.criteria.common import annotation_context, get_evidence, result
 from acmg_pipeline.services.population import number
 
 
-STRENGTH_ORDER = {"supporting": 1, "moderate": 2, "strong": 3, "very_strong": 4}
 # The criterion a calibration would support if this score pointed the other way. A
 # calibration states both directions over one score range, so the opposing band is what
 # distinguishes a predictor that contradicts this criterion from one that is simply silent.

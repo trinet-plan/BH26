@@ -72,6 +72,7 @@ from acmg_pipeline.classification import ALL_ACMG_CODES, classification_to_dict,
 from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
 from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
+from acmg_pipeline.export import safe_id_fragment
 from acmg_pipeline.inputs import empty_clinical_note
 from acmg_pipeline.llm_cache import DiskBackedLLMCache
 from acmg_pipeline.pipeline_interface import _evidence_from_line
@@ -87,7 +88,7 @@ OUTPUT_DIR = ROOT / "va_spec_output" / "integrated"
 
 
 def _safe_hgvsc(hgvsc: str) -> str:
-    return hgvsc.replace(">", "_").replace(".", "_").replace("+", "p").replace("-", "m").replace("*", "s")
+    return safe_id_fragment(hgvsc).replace("*", "s")
 
 
 def _resolve_coordinates(variants: list[tuple[str, str]], transcripts: dict) -> dict:

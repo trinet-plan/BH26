@@ -96,7 +96,8 @@ from typing import Any, Optional
 from jsonschema import Draft202012Validator, FormatChecker
 
 from acmg_pipeline.automated_va_spec import (
-    OUTCOME_PATTERN, details_as_extensions, extensions_last, output_schema, stable_urn,
+    ACMG_2015_CITATION, OUTCOME_PATTERN, details_as_extensions, extensions_last, output_schema,
+    stable_urn,
 )
 
 from ga4gh.core.models import Coding, Extension, MappableConcept
@@ -107,7 +108,10 @@ from acmg_pipeline.common import (
     AggregatedJudgment, CuratorHint, MatchStatus, PaperContribution,
     is_not_clear, strength_tier_from_paper_count,
 )
-from acmg_pipeline.constants import IMPLEMENTED_CODES, PATHOGENIC_CODES, CriterionStatus
+from acmg_pipeline.constants import (  # default_strength is re-exported
+    IMPLEMENTED_CODES, PATHOGENIC_CODES, STRENGTH_TO_GA4GH, CriterionStatus, default_strength,
+    outcome_code,
+)
 from acmg_pipeline.criteria import curator_info, reference_links
 from acmg_pipeline.vcf_record import VariantRecord
 
@@ -132,12 +136,9 @@ _CODE_CURATOR_INFO_FETCHERS = {
 # lines, and the 1.0.1 output schema requires `specifiedBy.reportedIn`,
 # so the literature and workflow lines built here carry it too - without
 # it they were the only lines in the document whose Method named no
-# source at all.
-ACMG_2015_METHOD_DOCUMENT = Document(
-    name="Richards et al., 2015, Genet Med.",
-    doi="10.1038/gim.2015.30",
-    pmid="25741868",
-)
+# source at all. Unlike evidence-cli's copy (automated_va_spec.to_evidence_line()), it
+# carries no PubMed URL.
+ACMG_2015_METHOD_DOCUMENT = Document(**ACMG_2015_CITATION)
 
 PIPELINE_AGENT = Agent(
     id="acmg-literature-llm-pipeline",
@@ -150,20 +151,9 @@ PIPELINE_AGENT = Agent(
 )
 
 
-def default_strength(code: str) -> str:
-    """The ACMG/AMP 2015 default strength of one criterion code.
-
-    evidence-cli's own DEFAULT_STRENGTH map covers only the 16 codes it
-    implements, so it cannot answer for PP1/BS4/PS3/BS3/PS4. The ACMG
-    prefix rule covers all 28 and agrees with that map everywhere the two
-    overlap (asserted in tests), so it is derived rather than duplicated.
-    """
-    if code == "PVS1":
-        return "very_strong"
-    if code == "BA1":
-        return "stand_alone"
-    return {"PS": "strong", "BS": "strong", "PM": "moderate",
-            "PP": "supporting", "BP": "supporting"}[code[:2]]
+def safe_id_fragment(text: str) -> str:
+    """HGVS text made usable inside an EvidenceLine id ('>'/'.' -> '_', '+' -> 'p', '-' -> 'm')."""
+    return text.replace(">", "_").replace(".", "_").replace("+", "p").replace("-", "m")
 
 
 def evidence_line_id(code: str, gene: str, safe_hgvsc: str) -> str:
@@ -434,9 +424,8 @@ def _strength_blocks(
     # acmg_pipeline/criteria/common.py result(); before the merge nothing
     # checked it on this side, and
     # PP1/BS4 at the supporting tier emitted the illegal form.
-    outcome_code = code_base if tier == default_strength(code_base) else f"{code_base}_{tier}"
     outcome = MappableConcept(
-        primaryCoding=Coding(code=outcome_code, system=System.ACMG.value),
+        primaryCoding=Coding(code=outcome_code(code_base, tier), system=System.ACMG.value),
         name=f"ACMG 2015 {code_base} {tier} Criterion Met (heuristic estimate, unconfirmed)",
     )
     disclosure = (
@@ -532,9 +521,9 @@ def build_evidence_line(
 
     description = " ".join(h.message for h in aggregated.aggregation_hints) or None
 
-    safe_hgvsc = (
-        hgvsc.replace(">", "_").replace(".", "_").replace("+", "p").replace("-", "m")
-    )
+    # Unlike _variant_identity(), the gene and HGVS are used as given: an empty one stays
+    # empty instead of becoming "unknown-gene" or the variant's coordinates.
+    safe_hgvsc = safe_id_fragment(hgvsc)
 
     evidence_line = EvidenceLine(
         id=evidence_line_id(criterion, gene, safe_hgvsc),
@@ -675,7 +664,7 @@ def _variant_identity(variant: VariantRecord) -> tuple[str, str, str]:
     gene = str(variant.info.get("GENE", ""))
     hgvsc = str(variant.info.get("HGVSC", ""))
     fallback = f"{variant.chrom}_{variant.pos}_{variant.ref}_{variant.alt}"
-    safe_hgvsc = (hgvsc or fallback).replace(">", "_").replace(".", "_").replace("+", "p").replace("-", "m")
+    safe_hgvsc = safe_id_fragment(hgvsc or fallback)
     return gene or "unknown-gene", hgvsc, safe_hgvsc
 
 
@@ -721,6 +710,90 @@ def build_workflow_evidence_line(
     return validate_integrated_line(
         line.model_dump(mode="json", exclude_none=True), code
     )
+
+
+def build_criterion_evidence_line(code: str, evidence, variant: VariantRecord, method_name: str) -> dict:
+    """Convert one rule-based CriterionEvidence into a real VA-Spec EvidenceLine.
+
+    Used for PS2/PM6 (criteria/ps2_pm6.py) and PP1/BS4/PP4
+    (criteria/pp1_bs4_pp4_engine.py); `method_name` says what the assessment
+    is of. Mirrors build_evidence_line() closely enough to slot into the same
+    28-line document, but works from a plain
+    acmg_pipeline.classification.CriterionEvidence instead of an
+    AggregatedJudgment - there is no per-paper contribution list here, so
+    `reportedIn` is omitted rather than fabricated.
+    """
+    gene, _hgvsc, safe_hgvsc = _variant_identity(variant)
+    status = evidence.status
+
+    if status == CriterionStatus.MET:
+        direction = Direction.SUPPORTS if code in PATHOGENIC_CODES else Direction.DISPUTES
+        strength = evidence.strength.value
+        evidence_outcome = {
+            "name": f"ACMG 2015 {code} criterion met",
+            "primaryCoding": {"system": "ACMG Guidelines, 2015", "code": outcome_code(code, strength)},
+        }
+        # GA4GH's coding ("very strong"), which the schema checks; the Strength enum's own
+        # value ("very_strong") would fail validation.
+        strength_block = {"primaryCoding": {"system": "ACMG Guidelines, 2015",
+                                            "code": STRENGTH_TO_GA4GH[strength]}}
+    elif status == CriterionStatus.NOT_MET:
+        direction = Direction.NEUTRAL
+        evidence_outcome = {
+            "name": f"ACMG 2015 {code} criterion not met",
+            "primaryCoding": {"system": "ACMG Guidelines, 2015", "code": f"{code}_not_met"},
+        }
+        strength_block = None
+    else:
+        direction = Direction.NEUTRAL
+        evidence_outcome = None
+        strength_block = None
+
+    # No `summary`/`criterion` keys: they would duplicate `description` below
+    # (both come from evidence.source) and `specifiedBy.methodType` (both are
+    # `code`) verbatim. Unlike automated_va_spec.assessment_details() (see its
+    # docstring), nothing here needs `criterion` as a list-disambiguator.
+    # An UNKNOWN status (no data to decide from) is reported as not_met, not
+    # unknown - these criteria are implemented, this is "ran, couldn't reach a
+    # verdict", the same reframing build_evidence_line()/
+    # build_automated_evidence_line() apply, 2026-09-18. A curatorHint
+    # discloses the real reason.
+    curator_hints = []
+    reported_status = status
+    if status == CriterionStatus.UNKNOWN:
+        reported_status = CriterionStatus.NOT_MET
+        curator_hints.append({
+            "severity": "caution", "category": "unevaluated",
+            "message": f"{code} could not actually be evaluated from the "
+                       "available data (reported as not_met rather than left "
+                       "unknown).",
+        })
+    # `status` sits as its own top-level extension, not grouped under one
+    # bh26AssessmentDetails object - see details_as_extensions(), 2026-09-18.
+    extensions = [Extension(**d) for d in details_as_extensions({"status": reported_status.value})]
+    if curator_hints:
+        extensions.append(Extension(name="curatorHints", value=curator_hints))
+    ref_extensions, reference_evidence_items = build_reference_extensions(code, variant)
+    extensions.extend(ref_extensions)
+
+    line = EvidenceLine(
+        id=evidence_line_id(code, gene, safe_hgvsc),
+        directionOfEvidenceProvided=direction,
+        description=evidence.source or None,
+        hasEvidenceItems=reference_evidence_items or None,
+        specifiedBy=Method(
+            methodType=code,
+            name=f"ACMG/AMP {code} assessment ({method_name})",
+            reportedIn=ACMG_2015_METHOD_DOCUMENT,
+        ),
+        extensions=extensions,
+    )
+    payload = line.model_dump(mode="json", exclude_none=True)
+    if evidence_outcome is not None:
+        payload["evidenceOutcome"] = evidence_outcome
+    if strength_block is not None:
+        payload["strengthOfEvidenceProvided"] = strength_block
+    return validate_integrated_line(payload, code)
 
 
 def build_automated_evidence_line(result, variant: VariantRecord) -> dict:

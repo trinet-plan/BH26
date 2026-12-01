@@ -355,6 +355,38 @@ class ProviderEvidenceResolver:
         self._gnomad_constraint = None
         self._ensembl = None
 
+    @classmethod
+    def from_config(cls, automated_config: dict) -> "ProviderEvidenceResolver":
+        """The resolver a server-owned rule set (config/demo-rules.json) asks for.
+
+        Every optional producer is switched on by the rule set alone. The CLI's
+        prepare-demo-online builds its resolver from command-line flags instead, which do not
+        map one to one onto these keys, so it calls the constructor directly.
+        """
+        pvs1 = automated_config.get("PVS1", {})
+        return cls(
+            automated_config.get("evidence_cache_dir", "cache/evidence"),
+            offline=bool(automated_config.get("offline")),
+            ensembl_release=automated_config.get("ensembl_release"),
+            population_sources=automated_config.get("population_sources"),
+            hotspot_policy=automated_config.get("PM1", {}).get("hotspot"),
+            with_clingen_dosage=bool(automated_config.get("with_clingen_dosage")),
+            with_pvs1_transcript_gates=bool(automated_config.get("with_pvs1_transcript_gates")),
+            with_gene_disease_draft=bool(automated_config.get("gene_disease_draft")),
+            gene_disease_draft_policy=automated_config.get("gene_disease_draft"),
+            with_clinvar_spectrum=bool(automated_config.get("with_clinvar_spectrum")),
+            with_splice_default=bool(pvs1.get("splice_default_policy_version")),
+            splice_default_policy_version=pvs1.get("splice_default_policy_version"),
+            with_initiation_assessment=bool(pvs1.get("with_initiation_assessment")),
+            with_gene2phenotype=bool(automated_config.get("with_gene2phenotype")),
+            cspec_applicability_path=automated_config.get("cspec_applicability"),
+            with_disease_matching=bool(automated_config.get("with_disease_matching")),
+            with_gene_disease_associations=bool(
+                automated_config.get("with_gene_disease_associations")),
+            with_region_assessment=bool(automated_config.get("with_region_assessment")),
+            with_bp7_splice_assessment=bool(automated_config.get("with_bp7_splice_assessment")),
+        )
+
     def _ensembl_provider(self) -> EnsemblIdentityProvider:
         if self._ensembl is None:
             release = self._ensembl_release or EnsemblIdentityProvider.current_release(self._client)

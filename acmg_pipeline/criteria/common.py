@@ -1,14 +1,6 @@
-from acmg_pipeline.constants import CriterionStatus
+from acmg_pipeline.constants import DEFAULT_STRENGTH, CriterionStatus, outcome_code  # noqa: F401
 from acmg_pipeline.automated_core.models import CriterionResult, Variant
 from acmg_pipeline.services.population import number, usable_observations
-
-
-DEFAULT_STRENGTH = {
-    "PVS1": "very_strong", "PS1": "strong", "PM1": "moderate", "PM2": "moderate",
-    "PM4": "moderate", "PM5": "moderate", "PP2": "supporting", "PP3": "supporting",
-    "BA1": "stand_alone", "BS1": "strong", "BS2": "strong", "BP1": "supporting",
-    "BP3": "supporting", "BP4": "supporting", "BP7": "supporting",
-}
 
 
 def result(code, input_data, status, summary, *, strength=None, evidence=None,
@@ -17,7 +9,7 @@ def result(code, input_data, status, summary, *, strength=None, evidence=None,
     direction, outcome = None, None
     if status == CriterionStatus.MET:
         direction = "disputes" if code.startswith("B") else "supports"
-        outcome = code if strength == DEFAULT_STRENGTH.get(code) else f"{code}_{strength}"
+        outcome = outcome_code(code, strength)
     elif status == CriterionStatus.NOT_MET:
         direction, outcome = "none", f"{code}_not_met"
     return CriterionResult(

@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from acmg_pipeline.automated_core.input import audit_demo
-from acmg_pipeline.automated_core.identity import evaluation_inputs, reconcile
+from acmg_pipeline.automated_core.identity import evaluation_inputs, identity_candidates, reconcile
 from acmg_pipeline.automated_core.reference import FastaReference
 from acmg_pipeline.automated_core.models import CRITERIA, Variant
 from acmg_pipeline.gene_disease import build_assessment_document, build_draft_document
@@ -303,15 +303,9 @@ def main(argv=None):
                     with_bp7_splice_assessment=args.with_bp7_splice_assessment,
                 )
                 provider = resolver.identity_provider
-                mapped = {}
-                for record in records:
-                    try:
-                        candidate, _annotation, _predictions = (
-                            provider.map_record_with_evidence(record))
-                        mapped[record["record_id"]] = [candidate]
-                    except ValueError as exc:
-                        record["issues"].append(f"IDENTITY_PROVIDER_ERROR: {exc}")
-                        mapped[record["record_id"]] = []
+                # Every record is mapped before any is reconciled, as before.
+                mapped = {record["record_id"]: identity_candidates(record, provider)
+                          for record in records}
                 records = [reconcile(r, mapped[r["record_id"]], provider.reference)
                            for r in records]
                 records = _apply_context_conditions(records, args.context)

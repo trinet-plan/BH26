@@ -8,18 +8,15 @@ themselves establish a disease mechanism for PP2, BP1 or PVS1.
 from __future__ import annotations
 
 import hashlib
-import json
 import math
+
+from acmg_pipeline.providers.http import canonical_json
 
 
 POSITIVE_VALIDITY = {"definitive", "strong", "moderate"}
 LIMITED_VALIDITY = {"limited"}
 NEGATIVE_VALIDITY = {"disputed", "refuted", "no_known_disease_relationship"}
 PROVENANCE_FIELDS = ("source", "source_version", "retrieved_at")
-
-
-def _canonical(value):
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
 def _require_provenance(record, label):
@@ -291,13 +288,13 @@ class GeneDiseaseDraftProvider:
             "constraint": constraint,
             "clinvar_spectrum": spectrum,
         }
-        fingerprint = hashlib.sha256(_canonical({
+        fingerprint = hashlib.sha256(canonical_json({
             "gene": gene,
             "condition": condition,
             "transcript": transcript,
             "policy": self.policy,
             "inputs": source_inputs,
-        }).encode()).hexdigest()
+        }, allow_nan=True).encode()).hexdigest()
         common = {
             "category": "gene_disease_draft",
             "quality_status": "DRAFT",

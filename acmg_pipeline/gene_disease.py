@@ -1,13 +1,9 @@
 """Build gene-disease draft and source-anchored assessment documents."""
 
 import hashlib
-import json
 
 from acmg_pipeline.providers.gene_disease_draft import GeneDiseaseDraftProvider
-
-
-def _canonical(value):
-    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+from acmg_pipeline.providers.http import canonical_json
 
 
 def build_draft_document(document):
@@ -69,11 +65,11 @@ def build_assessment_document(document, base_evidence=None):
         if not isinstance(sources, list) or not sources:
             raise ValueError("Gene-disease assessment group requires sources")
         decisions = {key: value for key, value in group.items() if key != "variant_keys"}
-        fingerprint = hashlib.sha256(_canonical({
+        fingerprint = hashlib.sha256(canonical_json({
             "source_version": document["source_version"],
             "policy_version": document["policy_version"],
             "decisions": decisions,
-        }).encode()).hexdigest()
+        }, allow_nan=True).encode()).hexdigest()
         for variant_key in variant_keys:
             if not isinstance(variant_key, str) or len(variant_key.split(":")) != 5:
                 raise ValueError("Assessment variant key must be assembly:chrom:pos:ref:alt")

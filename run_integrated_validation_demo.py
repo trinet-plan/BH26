@@ -40,6 +40,7 @@ import acmg_pipeline.automated_cli as automated_cli_module
 import acmg_pipeline.pipeline as pl
 from acmg_pipeline.classification import ALL_ACMG_CODES, classification_to_dict, classify
 from acmg_pipeline.clinical_note import extract_clinical_note
+from acmg_pipeline.export import safe_id_fragment
 from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
 from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.llm_cache import DiskBackedLLMCache
@@ -59,7 +60,7 @@ CASES = [
 
 
 def _safe_hgvsc(hgvsc: str) -> str:
-    return hgvsc.replace(">", "_").replace(".", "_").replace("+", "p").replace("-", "m").replace("*", "s")
+    return safe_id_fragment(hgvsc).replace("*", "s")
 
 
 def _resolve_demo_coordinates() -> dict:

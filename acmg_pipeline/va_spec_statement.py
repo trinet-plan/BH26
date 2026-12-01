@@ -36,7 +36,7 @@ from ga4gh.va_spec.base.core import Contribution, Direction, VariantPathogenicit
 from ga4gh.va_spec.base.enums import System
 
 from acmg_pipeline.classification import ClassificationCategory
-from acmg_pipeline.export import PIPELINE_AGENT
+from acmg_pipeline.export import PIPELINE_AGENT, safe_id_fragment
 from acmg_pipeline.pipeline_interface import PipelineOutput
 
 # ClassificationResult.category(Title Case) -> (direction, strengthコード, AcmgClassification)。
@@ -52,9 +52,9 @@ _CLASSIFICATION_TO_STATEMENT = {
 
 
 def _safe_id_fragment(text: str) -> str:
-    # acmg_pipeline/export.py の evidence_line_id() と同じ変換規則(idに使える文字だけにする)。
+    # acmg_pipeline/export.py の evidence_line_id() と同じ変換規則に、":" -> "_" を加えたもの。
     # subjectVariant(HGVS文字列そのもの)には適用しない - HGVS構文を壊してしまうため。
-    return text.replace(">", "_").replace(".", "_").replace("+", "p").replace("-", "m").replace(":", "_")
+    return safe_id_fragment(text).replace(":", "_")
 
 
 def build_variant_statement(output: PipelineOutput, gene: str, hgvsc: str, hgvsp: str = "",

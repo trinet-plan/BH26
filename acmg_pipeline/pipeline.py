@@ -78,11 +78,10 @@ from acmg_pipeline import hpo_mondo_extraction
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction, extract_clinical_note
 from acmg_pipeline.inputs import empty_clinical_note
 from acmg_pipeline.vcf_record import VariantRecord
-from acmg_pipeline.automated_core.identity import reconcile
-from acmg_pipeline.automated_core.models import CRITERIA as AUTOMATED_CRITERIA
+from acmg_pipeline.automated_core.identity import reconcile_with_provider
 from acmg_pipeline.automated_core.models import Variant as AutomatedVariant
 from acmg_pipeline.gene_disease import build_assessment_document
-from acmg_pipeline.services.resolve import PROVIDER_ERRORS, ProviderEvidenceResolver
+from acmg_pipeline.services.resolve import ProviderEvidenceResolver
 from acmg_pipeline.automated_engine import evaluate_record as evaluate_automated_record, make_services
 from acmg_pipeline.llm_client import get_client
 
@@ -954,7 +953,7 @@ def _apply_curated_context(variant: VariantRecord, automated_config: dict) -> No
 _IDENTITY_KEYS = ("TRANSCRIPT", "HGVSC", "CLNVARIATIONID")
 
 
-def _resolve_identity(variant: VariantRecord, resolver) -> list[str]:
+def _resolve_identity(variant: VariantRecord, resolver) -> None:
     """Settle which variant a request means, and say so, before anything is evaluated.
 
     A request names a variant twice: as coordinates, and as a transcript HGVS or a ClinVar
@@ -971,8 +970,8 @@ def _resolve_identity(variant: VariantRecord, resolver) -> list[str]:
     Evaluation continues either way. An unresolved identity is reported, not raised: the
     criteria will see whatever coordinates the request gave and answer from those, and a
     caller that cannot tell a verified variant from an unverified one is worse off than one
-    holding an answer it has been told to check. The issues are returned for the caller to
-    surface, and the status travels on the variant.
+    holding an answer it has been told to check. The status and the issues travel on the
+    variant's INFO (identity_status, identity_issues) for the caller to surface.
     """
     record = {
         "record_id": variant.id,
@@ -997,13 +996,7 @@ def _resolve_identity(variant: VariantRecord, resolver) -> list[str]:
         # by doing so, which variant it is about. There is nothing independent to audit
         # against, so the request's own coordinates stand.
         return
-    try:
-        candidate, _annotation, _predictions = provider.map_record_with_evidence(record)
-        candidates = [candidate]
-    except PROVIDER_ERRORS as exc:
-        record["issues"].append(f"IDENTITY_PROVIDER_ERROR: {exc}")
-        candidates = []
-    outcome = reconcile(record, candidates, provider.reference)
+    outcome = reconcile_with_provider(record, provider)
     variant.info["identity_status"] = outcome["identity_status"]
     resolution = outcome.get("resolution")
     if resolution:
@@ -1079,7 +1072,8 @@ async def evaluate_variant_evidence_lines(
 ) -> list[dict]:
     """Return exactly one VA-Spec EvidenceLine for each of the 28 ACMG codes.
 
-    Evidence for the automated criteria is retrieved and normalized by the
+    This is evaluate_selected_criteria() for all 28 codes, checked to come back
+    complete and in ACMG order. Evidence for the automated criteria is retrieved and normalized by the
     server-side ProviderEvidenceResolver. The VCF INFO column supplies variant
     identity only (GENE, TRANSCRIPT, HGVS and ClinVar accession). Disease context
     comes exclusively from ClinicalNoteExtraction. INFO is never read as evidence:
@@ -1087,120 +1081,18 @@ async def evaluate_variant_evidence_lines(
     AM_*/AG_* scores have no calibration entry, and no population
     frequency is present at all. See acmg/services/resolve.py.
     """
-    if not isinstance(variant, VariantRecord):
-        raise TypeError("variant must be acmg_pipeline.vcf_record.VariantRecord")
-    if not isinstance(clinical_note, ClinicalNoteExtraction):
-        raise TypeError(
-            "clinical_note must be acmg_pipeline.clinical_note.ClinicalNoteExtraction"
-        )
-    if not isinstance(automated_config, dict):
-        raise TypeError("automated_config must be a dictionary")
-
-    resolver = evidence_resolver or ProviderEvidenceResolver(
-        automated_config.get("evidence_cache_dir", "cache/evidence"),
-        offline=bool(automated_config.get("offline")),
-        ensembl_release=automated_config.get("ensembl_release"),
-        population_sources=automated_config.get("population_sources"),
-        hotspot_policy=automated_config.get("PM1", {}).get("hotspot"),
-        with_clingen_dosage=bool(automated_config.get("with_clingen_dosage")),
-        with_pvs1_transcript_gates=bool(automated_config.get("with_pvs1_transcript_gates")),
-        with_gene_disease_draft=bool(automated_config.get("gene_disease_draft")),
-        gene_disease_draft_policy=automated_config.get("gene_disease_draft"),
-        with_clinvar_spectrum=bool(automated_config.get("with_clinvar_spectrum")),
-        with_splice_default=bool(automated_config.get("PVS1", {}).get("splice_default_policy_version")),
-        splice_default_policy_version=automated_config.get("PVS1", {}).get("splice_default_policy_version"),
-        with_initiation_assessment=bool(automated_config.get("PVS1", {}).get("with_initiation_assessment")),
-        with_gene2phenotype=bool(automated_config.get("with_gene2phenotype")),
-        cspec_applicability_path=automated_config.get("cspec_applicability"),
-        with_disease_matching=bool(automated_config.get("with_disease_matching")),
-        with_gene_disease_associations=bool(
-            automated_config.get("with_gene_disease_associations")),
-        with_region_assessment=bool(automated_config.get("with_region_assessment")),
-        with_bp7_splice_assessment=bool(automated_config.get("with_bp7_splice_assessment")),
-    )
-    # Identity first: the curated context is looked up by the variant's own key, and a
-    # request that named its variant only as a transcript HGVS has no key until this runs.
-    _resolve_identity(variant, resolver)
-    _apply_curated_context(variant, automated_config)
-    automated_variant = _automated_variant(variant)
-    resolved = resolver.resolve(
-        _provider_identity(variant, clinical_note), automated_variant)
-    services = make_services(
-        [*resolved.records,
-         *_reviewed_gene_disease_records(automated_variant, automated_config)],
-        automated_config.get("population_providers"),
-        failures=resolved.failures,
-    )
-    criterion_variant = _variant_without_vcf_disease_context(variant)
-    automated_results = evaluate_automated_record(
-        criterion_variant,
-        clinical_note,
-        services,
-        automated_config,
-        criteria=AUTOMATED_CRITERIA,
-    )
-    automated_by_code = {result.criterion: result for result in automated_results}
-
-    literature_results = await judge_variant_from_shared_input(
+    by_code = await evaluate_selected_criteria(
         variant,
         clinical_note,
-        mcp,
-        erepo_client,
+        ALL_ACMG_CODES,
+        automated_config=automated_config,
+        mcp=mcp,
+        erepo_client=erepo_client,
+        evidence_resolver=evidence_resolver,
         vcep_name=vcep_name,
         full_text_cache=full_text_cache,
         llm_cache=llm_cache,
     )
-    gene = str(variant.info.get("GENE", ""))
-    hgvsc = str(variant.info.get("HGVSC", ""))
-
-    by_code: dict[str, dict] = {}
-    for code in AUTOMATED_CODES:
-        result = automated_by_code.get(code)
-        if result is None:
-            by_code[code] = build_workflow_evidence_line(
-                code,
-                variant,
-                status="unknown",
-                description=f"{code} automated evaluation returned no result.",
-                details={"missingInputs": ["automated criterion result"]},
-            )
-        else:
-            by_code[code] = build_automated_evidence_line(result, variant)
-
-    for code in LITERATURE_CODES:
-        aggregated = literature_results.get(code)
-        if aggregated is None:
-            by_code[code] = build_workflow_evidence_line(
-                code,
-                variant,
-                status="unknown",
-                description=f"{code} was not evaluated because no literature was resolved.",
-                details={"missingInputs": ["resolvable literature PMID"]},
-            )
-        else:
-            by_code[code] = build_evidence_line(
-                aggregated,
-                gene,
-                hgvsc,
-                code,
-                vcep_name=vcep_name,
-                variant=variant,
-            )
-
-    phenotype_segregation_results = await pp1_bs4_pp4_engine.evaluate(variant, clinical_note, automated_config, erepo_client)
-    for code in PHENOTYPE_SEGREGATION_CODES:
-        by_code[code] = pp1_bs4_pp4_engine.build_evidence_line(
-            code, phenotype_segregation_results[code], variant,
-        )
-
-    de_novo_results = ps2_pm6.evaluate(variant, clinical_note, automated_config)
-    for code in DE_NOVO_CODES:
-        by_code[code] = ps2_pm6.build_evidence_line(code, de_novo_results[code], variant)
-
-    for code in ALL_ACMG_CODES:
-        if code not in IMPLEMENTED_CODES:
-            by_code[code] = build_stub_evidence_line(code, variant)
-
     lines = [by_code[code] for code in ALL_ACMG_CODES]
     ids = [line["id"] for line in lines]
     method_codes = [line["specifiedBy"]["methodType"] for line in lines]
@@ -1224,13 +1116,13 @@ async def evaluate_selected_criteria(
 ) -> dict[str, dict]:
     """Return one VA-Spec EvidenceLine per requested code only.
 
-    Unlike evaluate_variant_evidence_lines() (always all 28), this only runs
-    the automated and/or literature machinery actually needed for `criteria`
-    - a stub-only or automated-only request never touches PubMed/the LLM,
-    and mcp/erepo_client may be left None in that case. Raises ValueError up
-    front if `criteria` needs LITERATURE_CODES but mcp/erepo_client weren't
-    given, so a caller's sync/async routing mistake fails loudly instead of
-    silently returning UNKNOWN literature lines.
+    evaluate_variant_evidence_lines() is this function for all 28 codes. It
+    only runs the automated and/or literature machinery actually needed for
+    `criteria` - a stub-only or automated-only request never touches
+    PubMed/the LLM, and mcp/erepo_client may be left None in that case.
+    Raises ValueError up front if `criteria` needs LITERATURE_CODES but
+    mcp/erepo_client weren't given, so a caller's sync/async routing mistake
+    fails loudly instead of silently returning UNKNOWN literature lines.
     """
     if not isinstance(variant, VariantRecord):
         raise TypeError("variant must be acmg_pipeline.vcf_record.VariantRecord")
@@ -1261,36 +1153,16 @@ async def evaluate_selected_criteria(
     by_code: dict[str, dict] = {}
 
     if automated_subset:
-        resolver = evidence_resolver or ProviderEvidenceResolver(
-            automated_config.get("evidence_cache_dir", "cache/evidence"),
-            offline=bool(automated_config.get("offline")),
-            ensembl_release=automated_config.get("ensembl_release"),
-            population_sources=automated_config.get("population_sources"),
-            hotspot_policy=automated_config.get("PM1", {}).get("hotspot"),
-            with_clingen_dosage=bool(automated_config.get("with_clingen_dosage")),
-            with_pvs1_transcript_gates=bool(automated_config.get("with_pvs1_transcript_gates")),
-            with_gene_disease_draft=bool(automated_config.get("gene_disease_draft")),
-            gene_disease_draft_policy=automated_config.get("gene_disease_draft"),
-            with_clinvar_spectrum=bool(automated_config.get("with_clinvar_spectrum")),
-            with_splice_default=bool(automated_config.get("PVS1", {}).get("splice_default_policy_version")),
-            splice_default_policy_version=automated_config.get("PVS1", {}).get("splice_default_policy_version"),
-            with_initiation_assessment=bool(automated_config.get("PVS1", {}).get("with_initiation_assessment")),
-            with_gene2phenotype=bool(automated_config.get("with_gene2phenotype")),
-            cspec_applicability_path=automated_config.get("cspec_applicability"),
-            with_disease_matching=bool(automated_config.get("with_disease_matching")),
-            with_gene_disease_associations=bool(
-                automated_config.get("with_gene_disease_associations")),
-            with_region_assessment=bool(automated_config.get("with_region_assessment")),
-            with_bp7_splice_assessment=bool(automated_config.get("with_bp7_splice_assessment")),
-        )
-        # Identity first - see evaluate_variant_evidence_lines() for why.
+        resolver = evidence_resolver or ProviderEvidenceResolver.from_config(automated_config)
+        # Identity first: the curated context is looked up by the variant's own key, and a
+        # request that named its variant only as a transcript HGVS has no key until this runs.
         _resolve_identity(variant, resolver)
         _apply_curated_context(variant, automated_config)
         automated_variant = _automated_variant(variant)
         resolved = resolver.resolve(
             _provider_identity(variant, clinical_note), automated_variant)
-        # The same reviewed assessments the all-28 path gets: a caller asking only for PP2
-        # must not be answered from a weaker source than one asking for everything.
+        # The reviewed assessments are added whatever was asked for: a caller asking only for
+        # PP2 must not be answered from a weaker source than one asking for everything.
         services = make_services(
             [*resolved.records,
              *_reviewed_gene_disease_records(automated_variant, automated_config)],
