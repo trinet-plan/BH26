@@ -47,6 +47,8 @@ to get cross-variant AND cross-run sharing.
 from __future__ import annotations
 
 import json
+import os
+import threading
 from pathlib import Path
 
 
@@ -77,10 +79,12 @@ class DiskBackedFullTextCache:
         full_text, note = value
         if not self.keep_failures and (full_text is None or "Failed to parse" in note):
             return
-        self._path(pmid).write_text(
-            json.dumps({"full_text": full_text, "note": note}, ensure_ascii=False),
-            encoding="utf-8",
-        )
+        # Write aside, then rename: another process sharing the directory (two pipeline
+        # containers on one volume) must never read a half-written file.
+        target = self._path(pmid)
+        tmp = target.with_name(f".{target.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+        tmp.write_text(json.dumps({"full_text": full_text, "note": note}, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, target)
         self._evict_if_over_capacity()
 
     def _evict_if_over_capacity(self) -> None:

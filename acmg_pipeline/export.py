@@ -143,7 +143,9 @@ ACMG_2015_METHOD_DOCUMENT = Document(
 PIPELINE_AGENT = Agent(
     id="acmg-literature-llm-pipeline",
     name=(
-        "ACMG literature-evidence LLM pipeline (gemma-4 via vLLM) - "
+        # The model is not named here: which one answered is recorded per run
+        # (va_spec_statement's llmProvenance extension), since the server decides it.
+        "ACMG literature-evidence LLM pipeline - "
         "AI-generated draft evidence, requires human curator review before use"
     ),
 )

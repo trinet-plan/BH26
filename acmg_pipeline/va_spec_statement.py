@@ -21,8 +21,9 @@ GET /v1/classify_criteria/{job_id} が返す va_spec フィールドの中身(1�
     - `strength` は `definitive` / `likely` の2値のみ(EvidenceLine側の
       supporting/moderate/strong/very_strongとは別語彙)。
   VA-Spec本体が持たないフィールド(Tavtigianスコア以外の内訳: 実装外基準の
-  met/not_met/not_evaluatedの一覧)は `extensions` の `bh26ClassificationSummary`
+  met/not_met/not_evaluatedの一覧)は `extensions` の `classificationSummary`
   に退避する(実モデルは `BaseModelForbidExtra` で未知フィールドを許さないため)。
+  2026-12-01 までの出力では、この名前は `bh26ClassificationSummary` だった。
 """
 
 from __future__ import annotations
@@ -56,7 +57,10 @@ def _safe_id_fragment(text: str) -> str:
     return text.replace(">", "_").replace(".", "_").replace("+", "p").replace("-", "m").replace(":", "_")
 
 
-def build_variant_statement(output: PipelineOutput, gene: str, hgvsc: str, hgvsp: str = "") -> dict:
+def build_variant_statement(output: PipelineOutput, gene: str, hgvsc: str, hgvsp: str = "",
+                            llm: dict | None = None) -> dict:
+    """`llm`, when given (llm_client.llm_provenance()), is kept as the llmProvenance extension: the
+    LLM server, the model name asked for, and the models that actually answered."""
     result = output.classification
     evidence_codes = set(output.evidence_lines)
     direction, strength_code, classification_value = _CLASSIFICATION_TO_STATEMENT[result.category]
@@ -81,7 +85,7 @@ def build_variant_statement(output: PipelineOutput, gene: str, hgvsc: str, hgvsp
     )
 
     summary_extension = Extension(
-        name="bh26ClassificationSummary",
+        name="classificationSummary",
         value={
             "ba1Override": result.ba1_override,
             "criteriaNotEvaluated": result.not_evaluated_codes,
@@ -114,6 +118,6 @@ def build_variant_statement(output: PipelineOutput, gene: str, hgvsc: str, hgvsp
             )
         ],
         hasEvidenceLines=list(output.evidence_lines.values()) or None,
-        extensions=[summary_extension],
+        extensions=[summary_extension] + ([Extension(name="llmProvenance", value=llm)] if llm is not None else []),
     )
     return statement.model_dump(mode="json", exclude_none=True)

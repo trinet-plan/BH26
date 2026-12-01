@@ -38,9 +38,15 @@ to, so switching providers means changing environment variables, not code.
 
 from __future__ import annotations
 
+import contextvars
+import json
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
+import httpx2
 from openai import OpenAI
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -70,6 +76,73 @@ def get_provider() -> str:
     return os.environ.get("LLM_PROVIDER", "vllm").strip().lower()
 
 
+# ---------------------------------------------------------------------------
+# Which model actually answered
+#
+# The model name a call asks for is not proof of what answered: a llama.cpp
+# server serves whatever model it loaded and ignores the requested name (seen
+# 2026-12-01: asked for google/gemma-4-26B-A4B-it, answered by
+# qwen3.8-flash-next). So every chat completion's response `model` field is
+# collected, per job, by a response hook on the shared HTTP clients.
+# ---------------------------------------------------------------------------
+
+_served: contextvars.ContextVar[dict[str, int] | None] = contextvars.ContextVar("llm_served", default=None)
+
+
+def _note_served_model(response: httpx2.Response) -> None:
+    served = _served.get()
+    if served is None or not response.url.path.endswith("/chat/completions") or response.status_code != 200:
+        return
+    response.read()
+    try:
+        model = json.loads(response.content).get("model")
+    except (ValueError, AttributeError):
+        return
+    if isinstance(model, str) and model:
+        served[model] = served.get(model, 0) + 1
+
+
+@contextmanager
+def recording_served_models() -> Iterator[dict[str, int]]:
+    """Collect, while inside, how many chat completions each served model answered.
+
+    The dict is filled in place. Tasks and threads started inside get a copy of
+    the context, which points at this same dict.
+    """
+    served: dict[str, int] = {}
+    token = _served.set(served)
+    try:
+        yield served
+    finally:
+        _served.reset(token)
+
+
+def llm_provenance(served: dict[str, int]) -> dict:
+    """What a job's output says about its LLM: the server, the name asked for, what answered.
+
+    Only the host of the base URL is given (no key, no path).
+    """
+    provider = get_provider()
+    if provider in ("claude", "anthropic"):
+        base_url = os.environ.get("ANTHROPIC_BASE_URL_OPENAI_COMPAT", DEFAULT_CLAUDE_BASE_URL)
+        requested = os.environ.get("ANTHROPIC_MODEL", DEFAULT_CLAUDE_MODEL)
+    else:
+        base_url = os.environ.get("VLLM_BASE_URL", "")
+        requested = os.environ.get("VLLM_MODEL", DEFAULT_VLLM_MODEL)
+    return {
+        "provider": provider,
+        "server": urlsplit(base_url).netloc,
+        "requestedModel": requested,
+        "servedModels": [{"model": m, "calls": n} for m, n in sorted(served.items())],
+    }
+
+
+def _http_client() -> httpx2.Client:
+    # The OpenAI SDK's own default timeout (10 min, 5 s to connect) is kept; only the hook is added.
+    return httpx2.Client(timeout=httpx2.Timeout(600.0, connect=5.0),
+                         event_hooks={"response": [_note_served_model]})
+
+
 def make_client() -> tuple[OpenAI, str]:
     """Returns (client, model) for whichever provider is configured.
 
@@ -86,7 +159,7 @@ def make_client() -> tuple[OpenAI, str]:
             )
         base_url = os.environ.get("ANTHROPIC_BASE_URL_OPENAI_COMPAT", DEFAULT_CLAUDE_BASE_URL)
         model = os.environ.get("ANTHROPIC_MODEL", DEFAULT_CLAUDE_MODEL)
-        return OpenAI(base_url=base_url, api_key=api_key), model
+        return OpenAI(base_url=base_url, api_key=api_key, http_client=_http_client()), model
 
     base_url = os.environ.get("VLLM_BASE_URL", "")
     api_key = os.environ.get("VLLM_API_KEY", "")
@@ -96,4 +169,4 @@ def make_client() -> tuple[OpenAI, str]:
             "リポジトリ直下に .env を作成してください(.env.example を参照)。"
         )
     model = os.environ.get("VLLM_MODEL", DEFAULT_VLLM_MODEL)
-    return OpenAI(base_url=base_url, api_key=api_key), model
+    return OpenAI(base_url=base_url, api_key=api_key, http_client=_http_client()), model

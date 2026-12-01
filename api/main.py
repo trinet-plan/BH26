@@ -22,6 +22,7 @@ from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.constants import ALL_ACMG_CODES
 from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
 from acmg_pipeline.gate import ERepoClient
+from acmg_pipeline.llm_client import llm_provenance, recording_served_models
 from acmg_pipeline.pipeline import connect_pubmed
 from acmg_pipeline.pipeline_interface import (
     needs_literature_workflow,
@@ -92,21 +93,23 @@ def describe_failure(exc: BaseException) -> dict:
 async def _execute_classify_job(job_id: str, record, clinical_note: str, gene: str, hgvsc: str, hgvsp: str,
                                 extraction: ClinicalNoteExtraction | None = None) -> None:
     mark_running(job_id)
-    try:
-        async with AsyncExitStack() as stack:
-            mcp = await connect_pubmed(stack)
-            output = await run_pipeline(
-                record, clinical_note,
-                mcp=mcp, erepo_client=ERepoClient(), extraction=extraction,
-                full_text_cache=full_text_cache(),
-            )
-        va_spec = build_variant_statement(output, gene=gene, hgvsc=hgvsc, hgvsp=hgvsp)
-    except Exception as e:
-        error = describe_failure(e)
-        mark_failed(job_id, error)
-        save_result(endpoint="classify_criteria", variant={"gene": gene, "hgvsc": hgvsc, "hgvsp": hgvsp},
-                    criteria=None, payload=error, status="failed", identifier=job_id)
-        return
+    with recording_served_models() as served:
+        try:
+            async with AsyncExitStack() as stack:
+                mcp = await connect_pubmed(stack)
+                output = await run_pipeline(
+                    record, clinical_note,
+                    mcp=mcp, erepo_client=ERepoClient(), extraction=extraction,
+                    full_text_cache=full_text_cache(),
+                )
+            va_spec = build_variant_statement(output, gene=gene, hgvsc=hgvsc, hgvsp=hgvsp,
+                                              llm=llm_provenance(served))
+        except Exception as e:
+            error = describe_failure(e) | {"llm": llm_provenance(served)}
+            mark_failed(job_id, error)
+            save_result(endpoint="classify_criteria", variant={"gene": gene, "hgvsc": hgvsc, "hgvsp": hgvsp},
+                        criteria=None, payload=error, status="failed", identifier=job_id)
+            return
     mark_succeeded(job_id, va_spec)
     save_result(endpoint="classify_criteria", variant={"gene": gene, "hgvsc": hgvsc, "hgvsp": hgvsp},
                 criteria=None, payload=va_spec, status="succeeded", identifier=job_id)

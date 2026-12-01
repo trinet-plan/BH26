@@ -10,6 +10,26 @@ def test_stores_and_reads_back(tmp_path):
     assert DiskBackedFullTextCache(tmp_path)["123"] == ("body", "Fetched from PubMed.")
 
 
+def test_a_write_leaves_no_partial_or_temporary_file(tmp_path, monkeypatch):
+    """Two pipeline containers may share the directory: a reader must never see a half-written file."""
+    import os
+
+    cache = DiskBackedFullTextCache(tmp_path)
+    cache["7"] = ("old", "n")
+    seen = {}
+    real_replace = os.replace
+
+    def checking_replace(src, dst):
+        seen["during"] = cache["7"]  # the old entry is whole until the rename
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", checking_replace)
+    cache["7"] = ("new", "n")
+    assert seen["during"] == ("old", "n")
+    assert cache["7"] == ("new", "n")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["7.json"]
+
+
 def test_keeps_failures_by_default(tmp_path):
     cache = DiskBackedFullTextCache(tmp_path)
     cache["1"] = (None, "Abstract fallback also unavailable.")
