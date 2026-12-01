@@ -34,6 +34,14 @@ to get cross-variant AND cross-run sharing.
   only ever written once, so mtime already reflects fetch order) are
   deleted. Eviction is checked only on write, never on read, so lookups
   stay cheap.
+
+[Failed fetches in a long-running service, 2026-12-01]
+  The batch scripts store every result, including "nothing came back".
+  The API server, which keeps one cache for weeks, passes
+  `keep_failures=False`: a fetch that produced no text at all, or whose
+  result could not be parsed, may be a passing PubMed MCP problem, so it
+  is not stored and the next run tries again. "Not in PMC" with a usable
+  abstract is still stored - that is the permanent answer.
 """
 
 from __future__ import annotations
@@ -43,8 +51,10 @@ from pathlib import Path
 
 
 class DiskBackedFullTextCache:
-    def __init__(self, directory: Path | str, max_files: int = 5000, evict_batch: int = 100):
+    def __init__(self, directory: Path | str, max_files: int = 5000, evict_batch: int = 100,
+                 keep_failures: bool = True):
         self.directory = Path(directory)
+        self.keep_failures = keep_failures
         self.directory.mkdir(parents=True, exist_ok=True)
         if max_files <= 0:
             raise ValueError("max_files must be positive")
@@ -65,6 +75,8 @@ class DiskBackedFullTextCache:
 
     def __setitem__(self, pmid: str, value: tuple[str | None, str]) -> None:
         full_text, note = value
+        if not self.keep_failures and (full_text is None or "Failed to parse" in note):
+            return
         self._path(pmid).write_text(
             json.dumps({"full_text": full_text, "note": note}, ensure_ascii=False),
             encoding="utf-8",

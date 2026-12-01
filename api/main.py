@@ -10,14 +10,17 @@ acmg_pipeline/pipeline_interface.py の run_pipeline() に委譲する。
 
 from __future__ import annotations
 
+import os
 import uuid
 from contextlib import AsyncExitStack
+from functools import cache
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException
 from pydantic import BaseModel
 
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.constants import ALL_ACMG_CODES
+from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
 from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.pipeline import connect_pubmed
 from acmg_pipeline.pipeline_interface import (
@@ -31,6 +34,18 @@ from api.job_store import Job, create_job, delete_job, get_job, mark_failed, mar
 from api.result_store import save as save_result
 
 app = FastAPI(title="ACMG判定API")
+
+
+@cache
+def full_text_cache() -> DiskBackedFullTextCache | None:
+    """The paper full-text cache shared by every job, or None when FULLTEXT_CACHE_DIR is unset.
+
+    Only full texts are cached, not LLM answers: a paper's text never changes, so this only
+    saves PubMed MCP round trips and never changes a result. Failed fetches are not stored, so
+    a passing PubMed problem is retried on the next run.
+    """
+    directory = os.environ.get("FULLTEXT_CACHE_DIR")
+    return DiskBackedFullTextCache(directory, keep_failures=False) if directory else None
 
 
 class ClassifyCriteriaRequest(BaseModel):
@@ -83,6 +98,7 @@ async def _execute_classify_job(job_id: str, record, clinical_note: str, gene: s
             output = await run_pipeline(
                 record, clinical_note,
                 mcp=mcp, erepo_client=ERepoClient(), extraction=extraction,
+                full_text_cache=full_text_cache(),
             )
         va_spec = build_variant_statement(output, gene=gene, hgvsc=hgvsc, hgvsp=hgvsp)
     except Exception as e:
@@ -151,6 +167,7 @@ async def _execute_target_criteria_job(job_id: str, record, clinical_note: str,
             evidence_lines = await run_selected_criteria(
                 record, clinical_note, criteria,
                 mcp=mcp, erepo_client=ERepoClient(),
+                full_text_cache=full_text_cache(),
             )
     except Exception as e:
         error = describe_failure(e)
