@@ -2,13 +2,10 @@ import unittest
 
 from acmg_pipeline.criteria import bp5
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
-from acmg_pipeline.vcf_record import VariantRecord
+from conftest import make_variant
 
 
-VARIANT = VariantRecord(
-    chrom="1", pos=1, id="test", ref="A", alt="T", qual=".", filter=".",
-    info={"GENE": "MYH7", "HGVSC": "c.1594T>C", "HGVSP": "p.Ser532Pro"},
-)
+VARIANT = make_variant({"GENE": "MYH7", "HGVSC": "c.1594T>C", "HGVSP": "p.Ser532Pro"})
 
 MATCHED_JSON = {
     "variant_matching": {"match_status": "matched", "match_type": "protein_notation",

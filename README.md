@@ -117,16 +117,11 @@ lines = await evaluate_variant_evidence_lines(
 ### ネットワーク不要(ロジックのみ)
 
 ```bash
-python3 test_classification.py
-python3 test_ps3_bs3_judgment.py
-python3 test_ps3_bs3_ps4_gate.py
-python3 test_ps3_bs3_ps4_gate_full.py
+python3 -m pytest tests -q
 python3 demo_ps3_bs3_judgment.py
-pytest tests -q
 ```
 
-いずれもpytest不要のスタンドアロンスクリプトで、末尾に `N passed, M failed` の
-ように結果が表示されます(`test_classification.py` は失敗があると exit code 1)。
+テストはすべて `tests/` 配下のpytestテストです(LLM・ネットワーク不要)。
 
 ### LLM/MCP経由の実行(`.env` 設定 + ネットワーク到達性が必要)
 

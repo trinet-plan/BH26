@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.criteria.common import reviewed_or_automated
 from acmg_pipeline.providers.clingen_dosage import METHOD, ClinGenDosageProvider, parse
+from conftest import FixedBodyClient
 
 
 HEADER = (
@@ -35,22 +36,12 @@ def row(symbol, score, *, gene_id="1", description="", evaluated="2020-01-01", d
                       evaluated, disease])
 
 
-class FakeClient:
-    def __init__(self, text):
-        self.text = text
-        self.calls = 0
-
-    def fetch(self, url, *, response_format="json", **kwargs):
-        self.calls += 1
-        return {"body": self.text, "retrieved_at": "2026-09-17T00:00:00Z"}
-
-
 class ClinGenDosageTests(unittest.TestCase):
     def setUp(self):
         self.variant = Variant("GRCh38", "1", 2, "C", "T")
 
     def provider(self, rows, release="16 Sep,2026"):
-        return ClinGenDosageProvider(FakeClient(curation_list(rows, release)))
+        return ClinGenDosageProvider(FixedBodyClient(curation_list(rows, release)))
 
     def mechanism(self, rows, gene, release="16 Sep,2026"):
         return self.provider(rows, release).get_mechanism(self.variant, gene)

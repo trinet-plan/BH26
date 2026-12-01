@@ -772,6 +772,8 @@ acmg_pipeline/
 
 回帰テストとして`test_classification.py`(24件、閾値境界・BA1特例・重複拒否・`from_aggregated_judgment`の方向不一致処理・28基準ループを検証)を追加し、既存203件と合わせて計227件全てパス。
 
+(2026-12-01追記: これらルート直下の回帰スクリプトは削除し、検査内容は`tests/`のpytest(`test_classification.py`・`test_ps3_bs3.py`・`test_gate.py`)へ移した。)
+
 ### 15-12. `pipeline.py`への`classify()`組み込み(v10追記、2026-09-15)
 
 `main()`のテストケース実行ループに、変異体単位の最終分類算出を追加した。狙いは、15-11節で作った`classification.classify()`が実際のパイプライン出力(LLM判定→`AggregatedJudgment`)から本当に最終分類まで一気通貫で出せることを確認すること。

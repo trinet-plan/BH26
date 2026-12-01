@@ -6,12 +6,7 @@ provenance, and a variant absent from a provider must not become a
 zero-frequency observation.
 """
 
-import os
-
 import pytest
-
-os.environ.setdefault("VLLM_BASE_URL", "http://127.0.0.1:8000/v1")
-os.environ.setdefault("VLLM_API_KEY", "test-only")
 
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.services.resolve import (
@@ -27,22 +22,16 @@ from acmg_pipeline.pipeline import (
     _variant_without_vcf_disease_context,
 )
 from acmg_pipeline.vcf_record import VariantRecord
+from conftest import make_variant
 
 VARIANT = Variant(assembly="GRCh38", chrom="14", pos=23883114, ref="G", alt="A")
 
 
 def _vcf_record(**extra_info) -> VariantRecord:
-    return VariantRecord(
-        chrom="14", pos=23883114, id="case-1", ref="G", alt="A",
-        qual=".", filter="PASS",
-        info={
-            "ASSEMBLY": "GRCh38",
-            "GENE": "MYH7",
-            "TRANSCRIPT": "NM_000257.4",
-            "HGVSC": "c.1594T>C",
-            "HGVSP": "p.Ser532Pro",
-            **extra_info,
-        },
+    return make_variant(
+        {"ASSEMBLY": "GRCh38", "GENE": "MYH7", "TRANSCRIPT": "NM_000257.4",
+         "HGVSC": "c.1594T>C", "HGVSP": "p.Ser532Pro", **extra_info},
+        chrom="14", pos=23883114, ref="G", alt="A", id="case-1",
     )
 
 
@@ -307,16 +296,14 @@ def test_a_known_exception_resolves_to_is_exception_true(tmp_path):
         {"variant_key": "GRCh38:6:26092913:G:A", "gene": "HFE", "hgvs_c": "c.845G>A",
          "caid": "CA113795", "resolved_by": "test"},
     ])
-    variant = VariantRecord(chrom="6", pos=26092913, id="", ref="G", alt="A",
-                            qual="", filter="", info={"GENE": "HFE"})
+    variant = make_variant({"GENE": "HFE"}, chrom="6", pos=26092913, ref="G", alt="A")
     _apply_curated_context(variant, {"curated_context_path": path})
     assert variant.info["ba1_exception_assessment"]["is_exception"] is True
 
 
 def test_a_variant_absent_from_a_complete_list_resolves_to_false_not_unavailable(tmp_path):
     path = _write_curated_context(tmp_path, exceptions=[])
-    variant = VariantRecord(chrom="1", pos=100, id="", ref="A", alt="G",
-                            qual="", filter="", info={"GENE": "TEST"})
+    variant = make_variant({"GENE": "TEST"})
     _apply_curated_context(variant, {"curated_context_path": path})
     assert variant.info["ba1_exception_assessment"]["is_exception"] is False
 
@@ -325,15 +312,13 @@ def test_an_incomplete_list_resolves_nothing(tmp_path):
     """An incomplete list cannot say a variant is absent from it - see
     acmg_pipeline.automated_core.context.apply_context()'s own docstring."""
     path = _write_curated_context(tmp_path, exceptions=[], complete=False)
-    variant = VariantRecord(chrom="1", pos=100, id="", ref="A", alt="G",
-                            qual="", filter="", info={"GENE": "TEST"})
+    variant = make_variant({"GENE": "TEST"})
     _apply_curated_context(variant, {"curated_context_path": path})
     assert "ba1_exception_assessment" not in variant.info
 
 
 def test_no_configured_path_is_a_no_op():
-    variant = VariantRecord(chrom="1", pos=100, id="", ref="A", alt="G",
-                            qual="", filter="", info={"GENE": "TEST"})
+    variant = make_variant({"GENE": "TEST"})
     _apply_curated_context(variant, {})
     assert variant.info == {"GENE": "TEST"}
 

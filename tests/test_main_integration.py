@@ -1,5 +1,4 @@
 import json
-import os
 import asyncio
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -7,9 +6,6 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from ga4gh.va_spec.base.core import EvidenceLine
 from jsonschema import Draft202012Validator
-
-os.environ.setdefault("VLLM_BASE_URL", "http://127.0.0.1:8000/v1")
-os.environ.setdefault("VLLM_API_KEY", "test-only")
 
 from acmg_pipeline.services.resolve import StaticEvidenceResolver
 from acmg_pipeline.automated_core.models import CriterionResult
@@ -21,20 +17,12 @@ from acmg_pipeline.criteria import segregation
 from acmg_pipeline.export import build_automated_evidence_line, build_evidence_line
 from acmg_pipeline.pipeline import evaluate_variant_evidence_lines, judge_variant_from_shared_input
 from acmg_pipeline.pp1_segregation_search import LiteratureSegregationResult
-from acmg_pipeline.vcf_record import VariantRecord
+from conftest import make_variant
 
 
 def test_integrated_entrypoint_returns_one_ordered_line_per_acmg_code():
-    variant = VariantRecord(
-        chrom="1",
-        pos=100,
-        id="case-1",
-        ref="A",
-        alt="G",
-        qual=".",
-        filter="PASS",
-        info={"ASSEMBLY": "GRCh38", "GENE": "GENE1", "HGVSC": "c.1A>G"},
-    )
+    variant = make_variant({"ASSEMBLY": "GRCh38", "GENE": "GENE1", "HGVSC": "c.1A>G"},
+                           pos=100, id="case-1")
     clinical_note = ClinicalNoteExtraction()
     config = json.loads((Path("config") / "demo-rules.json").read_text(encoding="utf-8"))
 
@@ -102,13 +90,8 @@ def test_integrated_entrypoint_requires_shared_input_classes():
 
 
 def test_literature_search_uses_clinical_note_diagnosis_not_vcf_disease():
-    variant = VariantRecord(
-        chrom="1", pos=100, id="case-1", ref="A", alt="G", qual=".", filter="PASS",
-        info={
-            "GENE": "GENE1", "HGVSC": "c.1A>G", "HGVSP": "p.Lys1Arg",
-            "DISEASE_ASSOCIATION": "wrong_vcf_disease",
-        },
-    )
+    variant = make_variant({"GENE": "GENE1", "HGVSC": "c.1A>G", "HGVSP": "p.Lys1Arg",
+                            "DISEASE_ASSOCIATION": "wrong_vcf_disease"}, pos=100, id="case-1")
     clinical_note = ClinicalNoteExtraction(
         diagnosis="right clinical diagnosis", condition_id="MONDO:0005045")
     mcp = object()
@@ -128,10 +111,8 @@ def test_literature_search_uses_clinical_note_diagnosis_not_vcf_disease():
 
 
 def test_pp1_reference_is_attached_to_real_literature_line():
-    variant = VariantRecord(
-        chrom="14", pos=23883114, id="case-pp1", ref="G", alt="A",
-        qual=".", filter="PASS", info={"GENE": "MYH7", "HGVSC": "c.2155C>T"},
-    )
+    variant = make_variant({"GENE": "MYH7", "HGVSC": "c.2155C>T"},
+                           chrom="14", pos=23883114, ref="G", alt="A", id="case-pp1")
     judgment = segregation.SegregationJudgment(
         variant_matching=VariantMatchingResult(match_status=MatchStatus.MATCHED),
         families=[segregation.FamilySegregationData(
@@ -165,10 +146,8 @@ def test_pp1_reference_is_attached_to_real_literature_line():
 
 
 def test_reference_lookup_failure_does_not_remove_criterion_line():
-    variant = VariantRecord(
-        chrom="14", pos=23883114, id="case-pm1", ref="G", alt="A",
-        qual=".", filter="PASS", info={"GENE": "MYH7", "HGVSC": "c.2155C>T"},
-    )
+    variant = make_variant({"GENE": "MYH7", "HGVSC": "c.2155C>T"},
+                           chrom="14", pos=23883114, ref="G", alt="A", id="case-pm1")
     with (
         patch(
             "acmg_pipeline.export.reference_links.reference_urls_for_criterion",
@@ -187,10 +166,7 @@ def test_reference_lookup_failure_does_not_remove_criterion_line():
 
 
 def test_unknown_automated_line_keeps_review_points_as_curator_hints():
-    variant = VariantRecord(
-        chrom="1", pos=100, id="case-pm1", ref="A", alt="G",
-        qual=".", filter="PASS", info={"GENE": "GENE1", "HGVSC": "c.1A>G"},
-    )
+    variant = make_variant({"GENE": "GENE1", "HGVSC": "c.1A>G"}, pos=100, id="case-pm1")
     result = CriterionResult(
         "PM1", CriterionStatus.UNKNOWN,
         {"assembly": "GRCh38", "chrom": "1", "pos": 100, "ref": "A", "alt": "G"},

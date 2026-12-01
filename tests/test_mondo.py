@@ -3,6 +3,7 @@
 import unittest
 
 from acmg_pipeline.providers.mondo import MondoMappingProvider, METHOD, parse, version
+from conftest import FixedBodyClient
 
 
 HEADER = "\t".join(["subject_id", "subject_label", "predicate_id", "object_id",
@@ -20,19 +21,9 @@ def mapping_set(rows, preamble=PREAMBLE):
     return "\n".join([*preamble, HEADER, *rows]) + "\n"
 
 
-class FakeClient:
-    def __init__(self, text):
-        self.text = text
-        self.calls = 0
-
-    def fetch(self, url, *, response_format="json", **kwargs):
-        self.calls += 1
-        return {"body": self.text, "retrieved_at": "2026-09-17T00:00:00Z"}
-
-
 class MondoMappingTests(unittest.TestCase):
     def provider(self, rows, preamble=PREAMBLE):
-        return MondoMappingProvider(FakeClient(mapping_set(rows, preamble)))
+        return MondoMappingProvider(FixedBodyClient(mapping_set(rows, preamble)))
 
     def test_an_exact_match_resolves_to_the_mondo_term(self):
         mapping = self.provider(
@@ -51,7 +42,7 @@ class MondoMappingTests(unittest.TestCase):
         mapping = provider.normalize("MONDO:0007750")
         self.assertEqual(mapping["normalized_condition"], "MONDO:0007750")
         self.assertEqual(mapping["mapping_type"], "identity")
-        self.assertEqual(provider.client.calls, 0)
+        self.assertEqual(provider.client.calls, [])
 
     def test_a_related_concept_is_not_an_equivalence(self):
         """broadMatch says the two are related, which is the distinction the match levels

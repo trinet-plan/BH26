@@ -7,9 +7,12 @@
 > PVS1のdemo-data到達状況）。**課題や精度を判断する前に、必ず再実行して裏を取ること。**
 >
 > ```bash
-> ./.venv/Scripts/python.exe test_automated_criteria_ground_truth.py   # キュレーター一致率
-> ./.venv/Scripts/python.exe -m pytest tests/ -q                       # 回帰
+> ./.venv/Scripts/python.exe -m pytest tests/ -q          # 回帰
+> ./.venv/Scripts/python.exe run_automated_validation_64.py   # ground truth一致率(64変異体、初回はネットワーク要)
 > ```
+>
+> 下の1-3節で使ったデモ4症例のキュレーター一致率スクリプト `test_automated_criteria_ground_truth.py` は
+> 2026-12-01 のテスト整理で削除した(git履歴に残る)。
 >
 > システムのPythonには依存が入っていない。`.venv/Scripts/python.exe` を使うこと。
 > `work/` 配下の古いラン成果物も同様で、`NOT_EVALUATED` / `NOT_APPLICABLE` /

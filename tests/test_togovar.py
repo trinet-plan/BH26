@@ -5,19 +5,7 @@ from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.criteria.reference_links import togovar_variant_url
 from acmg_pipeline.providers.togovar import API_URL, API_VERSION, TogoVarProvider
 from acmg_pipeline.vcf_record import VariantRecord
-
-
-class Client:
-    def __init__(self, body):
-        self.body = body
-
-    def fetch(self, url, **kwargs):
-        self.url = url
-        self.kwargs = kwargs
-        return {
-            "body": self.body,
-            "retrieved_at": "2026-09-17T00:00:00Z",
-        }
+from conftest import FixedBodyClient
 
 
 class LocationClient:
@@ -59,12 +47,12 @@ class TogoVarProviderTests(unittest.TestCase):
                  "filter": ["PASS"]},
             ],
         }]}
-        client = Client(body)
+        client = FixedBodyClient(body)
         result = TogoVarProvider(client).get_frequency(
             Variant("GRCh38", "1", 2, "C", "T")
         )
 
-        self.assertEqual(client.url, API_URL)
+        self.assertEqual(client.urls[-1], API_URL)
         self.assertEqual(client.kwargs["dataset_version"], f"TogoVar API {API_VERSION}")
         self.assertEqual(client.kwargs["data"]["query"]["location"], {
             "chromosome": "1", "position": 2,
@@ -96,7 +84,7 @@ class TogoVarProviderTests(unittest.TestCase):
             ],
         }]}
         result = TogoVarProvider(
-            Client(body), frequency_sources=["gnomad", "tommo"]
+            FixedBodyClient(body), frequency_sources=["gnomad", "tommo"]
         ).get_frequency(Variant("GRCh38", "1", 2, "C", "T"))
         self.assertEqual({item["upstream_dataset"] for item in result}, {
             "gnomad_exomes", "gnomad_genomes", "tommo",
@@ -104,28 +92,28 @@ class TogoVarProviderTests(unittest.TestCase):
 
     def test_unknown_or_duplicate_source_groups_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "Unknown"):
-            TogoVarProvider(Client({}), frequency_sources=["unknown"])
+            TogoVarProvider(FixedBodyClient({}), frequency_sources=["unknown"])
         with self.assertRaisesRegex(ValueError, "nonempty unique"):
-            TogoVarProvider(Client({}), frequency_sources=["tommo", "tommo"])
+            TogoVarProvider(FixedBodyClient({}), frequency_sources=["tommo", "tommo"])
 
     def test_same_position_with_a_different_allele_is_not_a_match(self):
         body = {"data": [{
             "id": "tgv-other", "chromosome": "1", "position": 2,
             "reference": "C", "alternate": "A", "frequencies": [],
         }]}
-        result = TogoVarProvider(Client(body)).get_frequency(
+        result = TogoVarProvider(FixedBodyClient(body)).get_frequency(
             Variant("GRCh38", "1", 2, "C", "T")
         )
         self.assertIsNone(result)
 
     def test_missing_variant_or_frequency_is_not_zero_frequency(self):
         variant = Variant("GRCh38", "1", 2, "C", "T")
-        self.assertIsNone(TogoVarProvider(Client({"data": []})).get_frequency(variant))
+        self.assertIsNone(TogoVarProvider(FixedBodyClient({"data": []})).get_frequency(variant))
         body = {"data": [{
             "id": "tgv123", "chromosome": "1", "position": 2,
             "reference": "C", "alternate": "T",
         }]}
-        self.assertIsNone(TogoVarProvider(Client(body)).get_frequency(variant))
+        self.assertIsNone(TogoVarProvider(FixedBodyClient(body)).get_frequency(variant))
 
     def test_exact_frequency_without_togovar_id_uses_coordinate_evidence_url(self):
         body = {"data": [{
@@ -136,7 +124,7 @@ class TogoVarProviderTests(unittest.TestCase):
                 "af": 9.57785960054025e-06, "filter": ["PASS"],
             }],
         }]}
-        result = TogoVarProvider(Client(body), frequency_sources=["gnomad"]).get_frequency(
+        result = TogoVarProvider(FixedBodyClient(body), frequency_sources=["gnomad"]).get_frequency(
             Variant("GRCh38", "1", 68431328, "T", "C")
         )
         self.assertEqual(result[0]["togovar_id"], None)
@@ -176,7 +164,7 @@ class TogoVarProviderTests(unittest.TestCase):
                 "filter": ["LowQual"],
             }],
         }]}
-        result = TogoVarProvider(Client(body)).get_frequency(
+        result = TogoVarProvider(FixedBodyClient(body)).get_frequency(
             Variant("GRCh38", "1", 2, "C", "T")
         )
         self.assertEqual(result[0]["quality_status"], "FILTERED")
@@ -191,7 +179,7 @@ class TogoVarProviderTests(unittest.TestCase):
             }],
         }]}
         with self.assertRaisesRegex(ValueError, "Inconsistent"):
-            TogoVarProvider(Client(body)).get_frequency(
+            TogoVarProvider(FixedBodyClient(body)).get_frequency(
                 Variant("GRCh38", "1", 2, "C", "T")
             )
 
@@ -204,7 +192,7 @@ class TogoVarProviderTests(unittest.TestCase):
                 "af": 0.23600000143051147, "filter": ["PASS"],
             }],
         }]}
-        result = TogoVarProvider(Client(body)).get_frequency(
+        result = TogoVarProvider(FixedBodyClient(body)).get_frequency(
             Variant("GRCh38", "1", 2, "C", "T")
         )
         self.assertEqual(result[0]["AF"], str(Decimal(3536) / Decimal(15008)))

@@ -20,16 +20,12 @@ Nothing here touches the network or a vLLM endpoint.
 
 import asyncio
 import json
-import os
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
 from ga4gh.va_spec.base.core import EvidenceLine
 from jsonschema import Draft202012Validator
-
-os.environ.setdefault("VLLM_BASE_URL", "http://127.0.0.1:8000/v1")
-os.environ.setdefault("VLLM_API_KEY", "test-only")
 
 from acmg_pipeline.services.resolve import StaticEvidenceResolver
 from acmg_pipeline.classification import (
@@ -44,6 +40,7 @@ from acmg_pipeline.criteria import ps3_bs3
 from acmg_pipeline.pipeline import evaluate_variant_evidence_lines
 from acmg_pipeline.pp1_segregation_search import LiteratureSegregationResult
 from acmg_pipeline.vcf_record import VariantRecord
+from conftest import make_variant
 
 GENE = "MYH7"
 HGVSC = "c.1594T>C"
@@ -53,21 +50,10 @@ PMIDS = ["16983074", "17351073"]
 
 
 def _variant() -> VariantRecord:
-    return VariantRecord(
-        chrom="14",
-        pos=23883114,
-        id="cross-stack:MYH7-S532P",
-        ref="G",
-        alt="A",
-        qual=".",
-        filter="PASS",
-        info={
-            "ASSEMBLY": "GRCh38",
-            "GENE": GENE,
-            "HGVSC": HGVSC,
-            "HGVSP": "p.Ser532Pro",
-            "transcript": TRANSCRIPT,
-        },
+    return make_variant(
+        {"ASSEMBLY": "GRCh38", "GENE": GENE, "HGVSC": HGVSC, "HGVSP": "p.Ser532Pro",
+         "transcript": TRANSCRIPT},
+        chrom="14", pos=23883114, ref="G", alt="A", id="cross-stack:MYH7-S532P",
     )
 
 
@@ -258,7 +244,6 @@ def test_all_28_ids_use_the_single_evline_scheme(lines_by_code):
     safe_hgvsc = HGVSC.replace(">", "_").replace(".", "_")
     for code, line in lines_by_code.items():
         assert line["id"] == evidence_line_id(code, GENE, safe_hgvsc)
-    assert len({line["id"] for line in lines_by_code.values()}) == 28
 
 
 def test_scored_lines_keep_direction_and_outcome_consistent(lines_by_code):

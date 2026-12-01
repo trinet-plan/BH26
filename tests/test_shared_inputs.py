@@ -2,26 +2,22 @@ import inspect
 import unittest
 from importlib import import_module
 
+import pytest
+
 from acmg_pipeline.automated_core.models import CRITERIA
 from acmg_pipeline.automated_core.interface import criterion_input
 from acmg_pipeline.automated_engine import evaluate_record, make_services
 from acmg_pipeline.automated_va_spec import export_document
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
+from acmg_pipeline.criteria import ps3_bs3, ps4, segregation
 from acmg_pipeline.vcf_record import VariantRecord
+from conftest import make_variant
 
 
 class SharedInputInterfaceTests(unittest.TestCase):
     def setUp(self):
-        self.variant = VariantRecord(
-            chrom="1",
-            pos=2,
-            id="shared-input-test",
-            ref="C",
-            alt="T",
-            qual="99",
-            filter="PASS",
-            info={"GENE": "TEST", "HGVSC": "c.2C>T"},
-        )
+        self.variant = make_variant({"GENE": "TEST", "HGVSC": "c.2C>T"},
+                                    pos=2, ref="C", alt="T", id="shared-input-test")
         self.clinical_note = ClinicalNoteExtraction.from_json({
             "proband": {
                 "phenotype": {"affected_status": True},
@@ -78,6 +74,17 @@ class SharedInputInterfaceTests(unittest.TestCase):
     def test_condition_id_must_be_mondo(self):
         with self.assertRaisesRegex(ValueError, "must be a MONDO identifier"):
             ClinicalNoteExtraction(condition_id="OMIM:192600")
+
+
+MYH7_R719W = make_variant({"GENE": "MYH7", "HGVSC": "c.2155C>T", "HGVSP": "p.(Arg719Trp)",
+                           "EQUIVALENTS": ["R719W"]}, chrom="14", pos=23425971, ref="G", alt="A")
+
+
+@pytest.mark.parametrize("module", [ps3_bs3, ps4, segregation], ids=lambda m: m.__name__)
+def test_literature_prompts_name_the_variant_in_every_notation(module):
+    prompt = module.build_prompt(MYH7_R719W, ClinicalNoteExtraction(), "paper body")
+    for text in ("MYH7", "c.2155C>T", "R719W"):
+        assert text in prompt
 
 
 if __name__ == "__main__":

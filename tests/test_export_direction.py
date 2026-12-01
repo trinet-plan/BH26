@@ -12,38 +12,20 @@ build_evidence_line() already got this right via PATHOGENIC_CODES; export.py's
 literature-engine counterpart did not.
 """
 
-import unittest
-
+import pytest
 from ga4gh.va_spec.base.core import Direction
 
 from acmg_pipeline.criteria.ps3_bs3 import OverallDirection
 from acmg_pipeline.export import _direction_of_evidence
 
 
-class DirectionOfEvidenceTests(unittest.TestCase):
-    def test_ps3_evidence_for_a_ps3_test_supports_pathogenicity(self):
-        self.assertEqual(
-            _direction_of_evidence(OverallDirection.PS3, "PS3"), Direction.SUPPORTS)
-
-    def test_bs3_evidence_for_a_bs3_test_disputes_pathogenicity(self):
-        self.assertEqual(
-            _direction_of_evidence(OverallDirection.BS3, "BS3"), Direction.DISPUTES)
-
-    def test_bs3_evidence_found_while_testing_ps3_disputes_the_test(self):
-        self.assertEqual(
-            _direction_of_evidence(OverallDirection.BS3, "PS3"), Direction.DISPUTES)
-
-    def test_ps3_evidence_found_while_testing_bs3_disputes_the_test(self):
-        self.assertEqual(
-            _direction_of_evidence(OverallDirection.PS3, "BS3"), Direction.DISPUTES)
-
-    def test_not_clear_is_neutral_regardless_of_criterion(self):
-        for criterion in ("PS3", "BS3"):
-            with self.subTest(criterion=criterion):
-                self.assertEqual(
-                    _direction_of_evidence(OverallDirection.NOT_CLEAR, criterion),
-                    Direction.NEUTRAL)
-
-
-if __name__ == "__main__":
-    unittest.main()
+@pytest.mark.parametrize("established, criterion, expected", [
+    (OverallDirection.PS3, "PS3", Direction.SUPPORTS),
+    (OverallDirection.BS3, "BS3", Direction.DISPUTES),
+    (OverallDirection.BS3, "PS3", Direction.DISPUTES),
+    (OverallDirection.PS3, "BS3", Direction.DISPUTES),
+    (OverallDirection.NOT_CLEAR, "PS3", Direction.NEUTRAL),
+    (OverallDirection.NOT_CLEAR, "BS3", Direction.NEUTRAL),
+])
+def test_direction_is_relative_to_pathogenicity(established, criterion, expected):
+    assert _direction_of_evidence(established, criterion) == expected

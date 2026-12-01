@@ -71,6 +71,10 @@ democaseのKCNJ5の一例(ERepoに載らない人間キュレーションのみ�
 | `test_full_criteria_ground_truth.py` | 10 |
 | **合計** | **237**(全件パス) |
 
+> 2026-12-01追記: 上記のルート直下スクリプトは削除し、検査内容は `tests/` のpytest
+> (`test_ps3_bs3.py`・`test_gate.py`・`test_classification.py`・`test_ground_truth_dataset.py`)へ移した。
+> classify()比較レポート部分は移していない。
+
 ### 4-2. LLMパイプラインのground truth(`pipeline.py`、実装済み5基準)
 
 22変異体・25件(PS3=15, BS3=4, PS4=2, PP1=2, BS4=2)。ClinGen ERepoでクロス検証済み。

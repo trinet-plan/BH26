@@ -6,6 +6,7 @@ from acmg_pipeline.criteria.common import ontology_related
 from acmg_pipeline.providers.mondo_hierarchy import (
     MAX_ANCESTORS, METHOD, MondoHierarchyProvider,
 )
+from conftest import FixedBodyClient
 
 
 def page(obo_ids, total=None):
@@ -13,19 +14,9 @@ def page(obo_ids, total=None):
             "page": {"totalElements": len(obo_ids) if total is None else total}}
 
 
-class FakeClient:
-    def __init__(self, body):
-        self.body = body
-        self.urls = []
-
-    def fetch(self, url, *, response_format="json", **kwargs):
-        self.urls.append(url)
-        return {"body": self.body, "retrieved_at": "2026-09-17T00:00:00Z"}
-
-
 class MondoHierarchyTests(unittest.TestCase):
     def provider(self, body):
-        return MondoHierarchyProvider(FakeClient(body))
+        return MondoHierarchyProvider(FixedBodyClient(body))
 
     def test_ancestors_come_back_as_mondo_terms(self):
         provider = self.provider(page(["MONDO:0005045", "MONDO:0004994"]))

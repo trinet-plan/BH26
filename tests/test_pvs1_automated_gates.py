@@ -19,7 +19,8 @@ from acmg_pipeline.providers.clingen_dosage import ClinGenDosageProvider
 from acmg_pipeline.providers.mane import ManeTranscriptProvider
 from acmg_pipeline.providers.nmd import NmdPredictionProvider
 
-from tests.test_clingen_dosage import FakeClient as DosageClient, curation_list, row
+from conftest import FixedBodyClient as DosageClient
+from tests.test_clingen_dosage import curation_list, row
 from tests.test_mane import FakeClient as ManeClient, summary
 from tests.test_nmd import FakeClient as VepClient, consequence
 

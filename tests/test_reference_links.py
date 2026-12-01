@@ -52,24 +52,18 @@ class ClinvarPositionUrlTests(unittest.TestCase):
     variants including a nearby pathogenic frameshift."""
 
     def test_default_window_is_ten_base_pairs_either_side(self):
-        url = clinvar_position_url(VariantRecord(
-            chrom="11", pos=47351252, id="v1", ref="CT", alt="C",
-            qual="", filter="", info={}))
+        url = clinvar_position_url(variant())
         term = unquote(url.split("term=")[1])
         self.assertEqual(term, "11[chr] AND 47351242:47351262[chrpos38]")
 
     def test_window_is_configurable(self):
-        url = clinvar_position_url(VariantRecord(
-            chrom="11", pos=47351252, id="v1", ref="CT", alt="C",
-            qual="", filter="", info={}), window=3)
+        url = clinvar_position_url(variant(), window=3)
         term = unquote(url.split("term=")[1])
         self.assertEqual(term, "11[chr] AND 47351249:47351255[chrpos38]")
 
     def test_missing_position_falls_back_to_the_unqueried_page(self):
         """A window around position 0 would be a search for the wrong place."""
-        self.assertEqual(clinvar_position_url(VariantRecord(
-            chrom="11", pos=0, id="v1", ref="CT", alt="C",
-            qual="", filter="", info={})), CLINVAR_URL)
+        self.assertEqual(clinvar_position_url(variant(pos=0)), CLINVAR_URL)
 
 
 class MultipleReferenceUrlTests(unittest.TestCase):

@@ -2,16 +2,7 @@ import unittest
 
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.providers.gnomad import GnomadProvider
-
-
-class Client:
-    def __init__(self, body):
-        self.body = body
-
-    def fetch(self, url, **kwargs):
-        self.url = url
-        self.kwargs = kwargs
-        return {"body": self.body, "retrieved_at": "2026-09-15T00:00:00Z"}
+from conftest import FixedBodyClient
 
 
 class GnomadProviderTests(unittest.TestCase):
@@ -23,7 +14,7 @@ class GnomadProviderTests(unittest.TestCase):
                       "populations": [{"id": "eas", "ac": 1, "an": 1000}]},
             "genome": None,
         }}}
-        client = Client(body)
+        client = FixedBodyClient(body)
         result = GnomadProvider(client).get_frequency(Variant("GRCh38", "1", 2, "C", "T"))
         self.assertEqual(len(result), 2)
         self.assertEqual(result[0]["AF"], "0.0002")
@@ -33,7 +24,7 @@ class GnomadProviderTests(unittest.TestCase):
 
     def test_not_found_is_not_zero_frequency(self):
         body = {"errors": [{"message": "Variant not found"}], "data": {"variant": None}}
-        result = GnomadProvider(Client(body)).get_frequency(
+        result = GnomadProvider(FixedBodyClient(body)).get_frequency(
             Variant("GRCh38", "1", 2, "C", "T"))
         self.assertIsNone(result)
 
@@ -44,7 +35,7 @@ class GnomadProviderTests(unittest.TestCase):
             "exome": {"ac": 1, "an": 100, "af": 0.01, "filters": [],
                       "populations": []}, "genome": None,
         }}}
-        result = GnomadProvider(Client(body)).get_frequency(
+        result = GnomadProvider(FixedBodyClient(body)).get_frequency(
             Variant("GRCh38", "1", 2, "C", "T"))
         self.assertEqual(result[0]["quality_status"], "FILTERED")
 
@@ -59,7 +50,7 @@ class GnomadProviderTests(unittest.TestCase):
                 "data": {"v0": present, "v1": None}}
         variants = [Variant("GRCh38", "1", 2, "C", "T"),
                     Variant("GRCh38", "1", 3, "G", "A")]
-        result = GnomadProvider(Client(body)).get_frequencies(variants)
+        result = GnomadProvider(FixedBodyClient(body)).get_frequencies(variants)
         self.assertEqual(len(result[variants[0].key]), 1)
         self.assertIsNone(result[variants[1].key])
 
