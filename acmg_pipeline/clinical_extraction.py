@@ -25,13 +25,11 @@ variant_status/zygosity refer only to that target variant.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
-import re
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Optional
-
-from openai import OpenAI
 
 from acmg_pipeline.api_input import ApiCaseInput
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
@@ -39,7 +37,7 @@ from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 # the backend (default this project's self-hosted vLLM server; "claude"
 # switches to Claude via its OpenAI-compatible endpoint) for every module,
 # this one included.
-from acmg_pipeline.llm_client import get_client
+from acmg_pipeline.llm_client import chat_text, extract_json
 
 
 SYSTEM_PROMPT = """\
@@ -176,21 +174,12 @@ Boolean semantics:
 
 
 def _extract_json_object(text: str) -> dict[str, Any]:
+    """The project's one JSON extractor (llm_client.extract_json), plus this site's checks."""
     text = (text or "").strip()
     if not text:
         raise ValueError("LLM returned an empty response")
 
-    text = re.sub(r"^```(?:json)?\\s*", "", text, flags=re.IGNORECASE)
-    text = re.sub(r"\\s*```$", "", text)
-
-    try:
-        value = json.loads(text)
-    except json.JSONDecodeError:
-        start = text.find("{")
-        if start < 0:
-            raise ValueError("LLM output did not contain a JSON object")
-        value, _ = json.JSONDecoder().raw_decode(text[start:])
-
+    value = extract_json(text)
     if not isinstance(value, dict):
         raise ValueError("LLM output JSON is not an object")
     return value
@@ -253,40 +242,23 @@ def _force_condition_id_null(data: dict[str, Any]) -> None:
     data["condition_id"] = None
 
 
-def extract_clinical_note(
+async def extract_clinical_note(
     clinical_note: str,
     *,
     target_variant_label: Optional[str] = None,
-    client: Optional[OpenAI] = None,
-    model: Optional[str] = None,
 ) -> ClinicalNoteExtraction:
     """Extract one clinical note into the shared ClinicalNoteExtraction model.
 
-    `client` and `model` default to the shared ones from llm_client.get_client().
+    The request goes through llm_client's async gateway, like every LLM call.
     """
     if not clinical_note.strip():
         return ClinicalNoteExtraction()
 
-    if client is None or model is None:
-        default_client, default_model = get_client()
-        client = client or default_client
-        model = default_model if model is None else model
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {
-                "role": "user",
-                "content": build_user_prompt(
-                    clinical_note,
-                    target_variant_label=target_variant_label,
-                ),
-            },
-        ],
+    raw_text, _stats = await chat_text(
+        SYSTEM_PROMPT,
+        build_user_prompt(clinical_note, target_variant_label=target_variant_label),
     )
-
-    raw_text = (response.choices[0].message.content or "").strip()
-    data = _extract_json_object(raw_text)
+    data = _extract_json_object(raw_text.strip())
 
     _force_hpo_ids_null(data)
     _force_condition_id_null(data)
@@ -296,19 +268,15 @@ def extract_clinical_note(
     return ClinicalNoteExtraction.from_json(data)
 
 
-def extract_api_case(
+async def extract_api_case(
     case_input: ApiCaseInput,
     *,
     target_variant_label: Optional[str] = None,
-    client: Optional[OpenAI] = None,
-    model: Optional[str] = None,
 ) -> ClinicalNoteExtraction:
     """Extract the clinical_note field from one ApiCaseInput fixture."""
-    return extract_clinical_note(
+    return await extract_clinical_note(
         case_input.clinical_note,
         target_variant_label=target_variant_label,
-        client=client,
-        model=model,
     )
 
 
@@ -338,10 +306,10 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     case_input = ApiCaseInput.from_json_file(args.api_input)
-    result = extract_api_case(
+    result = asyncio.run(extract_api_case(
         case_input,
         target_variant_label=args.target_variant,
-    )
+    ))
 
     # JSON is only for CLI/debug display. The Python API returns the class object.
     payload = json.dumps(asdict(result), ensure_ascii=False, indent=2)

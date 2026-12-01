@@ -29,7 +29,6 @@ OpenAI-compatible client) as-is, and wires together the following:
 import asyncio
 import json
 import re
-import time
 from contextlib import AsyncExitStack
 from datetime import datetime
 from functools import lru_cache
@@ -83,7 +82,8 @@ from acmg_pipeline.automated_core.models import Variant as AutomatedVariant
 from acmg_pipeline.gene_disease import build_assessment_document
 from acmg_pipeline.services.resolve import ProviderEvidenceResolver
 from acmg_pipeline.automated_engine import evaluate_record as evaluate_automated_record, make_services
-from acmg_pipeline.llm_client import get_client
+# extract_json is used through this module by the literature-search modules.
+from acmg_pipeline.llm_client import chat_json, extract_json  # noqa: F401
 
 # ---------------------------------------------------------------------------
 # Judgment engines: one per criterion family (PS3/BS3, PS4, PP1/BS4)
@@ -180,8 +180,8 @@ MCP_SERVERS = {
 # place now - acmg_pipeline.llm_client - via LLM_PROVIDER in .env. Default
 # stays this project's original self-hosted vLLM server; set
 # LLM_PROVIDER=claude (plus ANTHROPIC_API_KEY) to switch to Claude instead,
-# see that module's own docstring. The client is made on first use
-# (llm_client.get_client()), not at import.
+# see that module's own docstring. Every request goes through that module's async
+# gateway (chat_json() and friends); its client is made on first use, not at import.
 
 LOG_DIR = Path("logs")
 
@@ -396,28 +396,19 @@ async def _fetch_abstract(mcp: ClientSession, pmid: str) -> tuple[str | None, st
 # LLM call + JSON extraction
 # ---------------------------------------------------------------------------
 
-def extract_json(raw_text: str) -> dict:
-    """
-    Extracts a JSON object from the LLM's response, handling both the case
-    where it is wrapped in a code fence (```json ... ```) and the case where
-    it has explanatory text before/after it.
-    """
-    fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", raw_text, re.DOTALL)
-    if fence_match:
-        candidate = fence_match.group(1)
-    else:
-        # naively take everything from the first '{' to the matching last '}'
-        start = raw_text.find("{")
-        end = raw_text.rfind("}")
-        if start == -1 or end == -1 or end <= start:
-            raise ValueError(f"Could not extract JSON from the response: {raw_text[:300]!r}")
-        candidate = raw_text[start:end + 1]
-    return json.loads(candidate)
+# extract_json() lives in acmg_pipeline.llm_client (imported above).
+
+JUDGMENT_SYSTEM_PROMPT = (
+    "You are an assistant supporting a clinical genetics "
+    "curator. Output only the JSON as instructed, with no "
+    "other explanatory text."
+)
 
 
-def call_llm_for_judgment(prompt: str, cache=None) -> tuple[dict, dict]:
+async def call_llm_for_judgment(prompt: str, cache=None) -> tuple[dict, dict]:
     """
-    Sends the prompt to gemma-4 and gets structured JSON output back.
+    Sends the prompt to the configured LLM through llm_client.chat_json() (the
+    one async gateway) and gets structured JSON output back.
     Returns (parsed JSON, raw API response stats).
 
     `cache`, when passed (an acmg_pipeline.llm_cache.DiskBackedLLMCache or
@@ -428,38 +419,7 @@ def call_llm_for_judgment(prompt: str, cache=None) -> tuple[dict, dict]:
     cache hit returns instantly with elapsed_sec=0.0 and a cache_hit=True
     marker in stats so callers/logs can tell it apart from a fresh call.
     """
-    client, model = get_client()
-    cached = cache.get((model, prompt)) if cache is not None else None
-    if cached is not None:
-        parsed, stats = cached
-        return parsed, {**stats, "elapsed_sec": 0.0, "cache_hit": True}
-    t0 = time.perf_counter()
-    res = client.chat.completions.create(
-        model=model,
-        messages=[
-            {
-                "role": "system",
-                "content": (
-                    "You are an assistant supporting a clinical genetics "
-                    "curator. Output only the JSON as instructed, with no "
-                    "other explanatory text."
-                ),
-            },
-            {"role": "user", "content": prompt},
-        ],
-    )
-    dt = time.perf_counter() - t0
-    msg = res.choices[0].message
-    stats = {
-        "elapsed_sec": dt,
-        "prompt_tokens": res.usage.prompt_tokens,
-        "completion_tokens": res.usage.completion_tokens,
-        "cache_hit": False,
-    }
-    parsed = extract_json(msg.content or "")
-    if cache is not None:
-        cache[(model, prompt)] = (parsed, stats)
-    return parsed, stats
+    return await chat_json(JUDGMENT_SYSTEM_PROMPT, prompt, cache=cache)
 
 
 # ---------------------------------------------------------------------------
@@ -559,7 +519,7 @@ async def _read_paper(
     log(f"--- Prompt (first 1000 chars) ---\n{prompt[:1000]}")
 
     try:
-        raw_json, stats = call_llm_for_judgment(prompt, cache=llm_cache)
+        raw_json, stats = await call_llm_for_judgment(prompt, cache=llm_cache)
     except Exception as e:
         show(f"  -> Error during the LLM call / JSON parsing: {e}")
         return _PaperOutcome()
@@ -871,7 +831,7 @@ async def judge_variant_from_structured_input(
     own docstring for why that path was removed (2026-09-18).
     """
     variant = case_input.parse_vcf().record
-    clinical_note = extract_clinical_note(case_input.clinical_note)
+    clinical_note = await extract_clinical_note(case_input.clinical_note)
     clinical_note = await hpo_mondo_extraction.resolve_diagnosis_mondo(clinical_note, case_input.clinical_note)
     return await judge_variant_from_shared_input(
         variant,

@@ -61,7 +61,7 @@ except ImportError:
 from acmg_pipeline.clinical_note import ClinicalFeature, ClinicalNoteExtraction
 # Importing llm_client also loads .env, so the URLs below can come from it. See its own
 # docstring: LLM_PROVIDER in .env picks the backend for every module, this one included.
-from acmg_pipeline.llm_client import get_client
+from acmg_pipeline.llm_client import chat_completion, chat_text
 
 
 TOGOMCP_URL = os.environ.get("TOGOMCP_URL", "https://togomcp.rdfportal.org/mcp")
@@ -179,10 +179,8 @@ Find HPO term candidates for this clinical expression:
 {expression}
 """
 
-    client, model = get_client()
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
+    response = await chat_completion(
+        [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": question},
         ],
@@ -201,7 +199,7 @@ Find HPO term candidates for this clinical expression:
     return parse_sparql_csv(extract_text(result))
 
 
-def choose_best_hpo(
+async def choose_best_hpo(
     expression: str,
     candidates: list[dict[str, str]],
 ) -> Optional[dict[str, str]]:
@@ -238,16 +236,8 @@ HPO candidates returned by TogoMCP:
 {candidate_text}
 """
 
-    client, model = get_client()
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": question},
-        ],
-    )
-
-    answer = (response.choices[0].message.content or "").strip()
+    answer, _stats = await chat_text(system_prompt, question)
+    answer = answer.strip()
     if answer == "NOT_FOUND":
         return None
 
@@ -343,7 +333,7 @@ def _leading_word_drops(diagnosis: str) -> list[str]:
     return [" ".join(words[i:]) for i in range(1, len(words) - 1)]
 
 
-def choose_best_mondo(
+async def choose_best_mondo(
     expression: str,
     candidates: list[dict[str, str]],
     clinical_note_text: Optional[str] = None,
@@ -392,16 +382,8 @@ MONDO candidates returned by EBI OLS4:
 {candidate_text}
 """
 
-    client, model = get_client()
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": question},
-        ],
-    )
-
-    answer = (response.choices[0].message.content or "").strip()
+    answer, _stats = await chat_text(system_prompt, question)
+    answer = answer.strip()
     if answer == "NOT_FOUND":
         return None
 
@@ -490,7 +472,7 @@ async def resolve_diagnosis_mondo(
             if outer_attempt > 0:
                 from acmg_pipeline.clinical_note import extract_clinical_note
                 print(f"        re-extracting diagnosis (attempt {outer_attempt + 1}/{OUTER_ATTEMPTS})")
-                reextracted = extract_clinical_note(clinical_note_text)
+                reextracted = await extract_clinical_note(clinical_note_text)
                 diagnosis = (reextracted.diagnosis or "").strip()
                 if not diagnosis:
                     continue
@@ -530,7 +512,7 @@ async def resolve_diagnosis_mondo(
             # independent retries meaningfully reduces the odds a real,
             # available candidate gets lost to a single unlucky call.
             for attempt in range(INNER_ATTEMPTS):
-                best = choose_best_mondo(diagnosis, candidates, clinical_note_text)
+                best = await choose_best_mondo(diagnosis, candidates, clinical_note_text)
                 if best is not None:
                     break
             if best is not None:
@@ -603,7 +585,7 @@ async def resolve_hpo_labels(
                 mie=mie,
                 expression=label,
             )
-            best = choose_best_hpo(label, candidates)
+            best = await choose_best_hpo(label, candidates)
             if best is None:
                 print("      selected: NOT_FOUND")
             else:

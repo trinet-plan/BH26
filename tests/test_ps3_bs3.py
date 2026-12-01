@@ -115,7 +115,7 @@ def test_ps3_and_bs3_make_one_llm_call_per_paper():
 
     prompts = []
 
-    def llm(prompt, cache=None):
+    async def llm(prompt, cache=None):
         prompts.append(prompt)
         if "paper four" in prompt:
             return {"not": "the schema"}, {"elapsed_sec": 0.0, "prompt_tokens": 1,

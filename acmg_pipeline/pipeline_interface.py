@@ -93,7 +93,7 @@ async def run_pipeline(
     same way as an extracted one.
     """
     if extraction is None:
-        extraction = extract_clinical_note(clinical_note)
+        extraction = await extract_clinical_note(clinical_note)
         extraction = await hpo_mondo_extraction.resolve_diagnosis_mondo(extraction, clinical_note)
     else:
         # A person chose these HPO ids; keep them rather than re-deriving them from the labels.
@@ -146,7 +146,7 @@ async def run_selected_criteria(
     extraction.condition_id is resolved via EBI OLS4 the same way
     run_pipeline() does - see that function's own docstring.
     """
-    extraction = extract_clinical_note(clinical_note)
+    extraction = await extract_clinical_note(clinical_note)
     extraction = await hpo_mondo_extraction.resolve_diagnosis_mondo(extraction, clinical_note)
     return await evaluate_selected_criteria(
         variant, extraction, criteria,

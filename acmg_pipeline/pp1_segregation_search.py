@@ -50,7 +50,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from acmg_pipeline import pipeline
-from acmg_pipeline.llm_client import get_client
+from acmg_pipeline.llm_client import chat_text
 
 EXTRACTION_SYSTEM_PROMPT = """\
 You are a clinical genetics literature-review assistant helping a human
@@ -114,18 +114,11 @@ class LiteratureSegregationResult:
 
 
 async def _judge_paper_for_segregation(pipeline, gene: str, hgvsc: str, text: str, pmid: str) -> dict:
-    client, model = get_client()
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
-            {"role": "user", "content": (
-                f"Target variant: {gene} {hgvsc}\n\n"
-                f"----- BEGIN PAPER TEXT (PMID:{pmid}) -----\n{text}\n----- END PAPER TEXT -----"
-            )},
-        ],
-    )
-    raw = response.choices[0].message.content or ""
+    raw, _stats = await chat_text(EXTRACTION_SYSTEM_PROMPT, (
+        f"Target variant: {gene} {hgvsc}\n\n"
+        f"----- BEGIN PAPER TEXT (PMID:{pmid}) -----\n{text}\n----- END PAPER TEXT -----"
+    ))
+    # Only a parse failure means "nothing found"; a failed request still raises, as before.
     try:
         return pipeline.extract_json(raw)
     except Exception:

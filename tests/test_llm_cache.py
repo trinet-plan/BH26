@@ -53,10 +53,13 @@ def test_a_write_leaves_no_partial_or_temporary_file(tmp_path, monkeypatch):
 
 
 def test_call_llm_for_judgment_still_takes_a_plain_dict(monkeypatch):
+    import asyncio
+
     from acmg_pipeline import pipeline
 
-    monkeypatch.setattr(pipeline, "get_client", lambda: (None, "model-a"))
-    parsed, stats = pipeline.call_llm_for_judgment(
-        "the prompt", cache={KEY: ({"direction": "PS3"}, {"elapsed_sec": 9.0})})
+    monkeypatch.setenv("LLM_PROVIDER", "vllm")
+    monkeypatch.setenv("VLLM_MODEL", "model-a")
+    parsed, stats = asyncio.run(pipeline.call_llm_for_judgment(
+        "the prompt", cache={KEY: ({"direction": "PS3"}, {"elapsed_sec": 9.0})}))
     assert parsed == {"direction": "PS3"}
     assert stats == {"elapsed_sec": 0.0, "cache_hit": True}

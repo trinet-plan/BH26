@@ -200,7 +200,7 @@ def mark_hpo_ids_verified(extraction: ClinicalNoteExtraction) -> ClinicalNoteExt
     return extraction
 
 
-def extract_clinical_note(text: str) -> ClinicalNoteExtraction:
+async def extract_clinical_note(text: str) -> ClinicalNoteExtraction:
     """Boundary for the clinical-note extraction component.
 
     The public API intentionally accepts the main project's original free-text
@@ -214,4 +214,4 @@ def extract_clinical_note(text: str) -> ClinicalNoteExtraction:
     if not isinstance(text, str):
         raise TypeError("clinical_note must be a string")
     from acmg_pipeline.clinical_extraction import extract_clinical_note as _extract
-    return _extract(text)
+    return await _extract(text)

@@ -8,59 +8,69 @@ import asyncio
 from unittest.mock import AsyncMock, patch
 
 import httpx2
-from openai import OpenAI
+import pytest
 
 from acmg_pipeline import llm_client
 from acmg_pipeline.llm_client import llm_provenance, recording_served_models
 
 
-def _fake_llm(served_as: str) -> OpenAI:
-    def handler(request: httpx2.Request) -> httpx2.Response:
-        return httpx2.Response(200, json={
-            "id": "x", "object": "chat.completion", "created": 0, "model": served_as,
-            "choices": [{"index": 0, "finish_reason": "stop",
-                         "message": {"role": "assistant", "content": "{}"}}],
-            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-        })
+@pytest.fixture
+def fake_llm(monkeypatch):
+    """Answer every chat completion the gateway sends, as model `served_as`."""
+    monkeypatch.setenv("LLM_PROVIDER", "vllm")
+    monkeypatch.setenv("VLLM_BASE_URL", "http://llm.test/v1/")
+    monkeypatch.setenv("VLLM_API_KEY", "secret-key")
 
-    http = httpx2.Client(transport=httpx2.MockTransport(handler),
-                         event_hooks={"response": [llm_client._note_served_model]})
-    return OpenAI(base_url="http://llm.test/v1/", api_key="secret-key", http_client=http)
+    def serve(served_as: str) -> None:
+        async def handle_async_request(transport, request):
+            await request.aread()
+            return httpx2.Response(200, request=request, json={
+                "id": "x", "object": "chat.completion", "created": 0, "model": served_as,
+                "choices": [{"index": 0, "finish_reason": "stop",
+                             "message": {"role": "assistant", "content": "{}"}}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            })
+
+        monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", handle_async_request)
+
+    return serve
 
 
-def _ask(client: OpenAI) -> str:
-    res = client.chat.completions.create(model="google/gemma-4-26B-A4B-it",
-                                         messages=[{"role": "user", "content": "hi"}])
-    return res.choices[0].message.content
+async def _ask() -> str:
+    text, _stats = await llm_client.chat_text("system", "hi")
+    return text
 
 
-def test_the_served_model_is_counted_while_recording():
-    client = _fake_llm("qwen3.8-flash-next")
+def test_the_served_model_is_counted_while_recording(fake_llm):
+    fake_llm("qwen3.8-flash-next")
+
+    async def job():
+        assert await _ask() == "{}"  # the SDK still reads the body the hook read
+        await _ask()
+
     with recording_served_models() as served:
-        assert _ask(client) == "{}"  # the SDK still reads the body the hook read
-        _ask(client)
+        asyncio.run(job())
     assert served == {"qwen3.8-flash-next": 2}
 
 
-def test_nothing_is_recorded_outside_a_job():
-    client = _fake_llm("qwen3.8-flash-next")
-    _ask(client)  # no error, nothing to record into
+def test_nothing_is_recorded_outside_a_job(fake_llm):
+    fake_llm("qwen3.8-flash-next")
+    asyncio.run(_ask())  # no error, nothing to record into
     with recording_served_models() as served:
         pass
     assert served == {}
 
 
-def test_tasks_started_inside_share_the_record():
-    client = _fake_llm("glm-5.3-flash")
+def test_tasks_started_inside_share_the_record(fake_llm, monkeypatch):
+    fake_llm("glm-5.3-flash")
+    monkeypatch.setenv("LLM_MAX_CONCURRENCY", "4")
 
     async def job():
-        async def call():
-            _ask(client)
-        await asyncio.gather(call(), call())
+        await asyncio.gather(*[_ask() for _ in range(8)])
 
     with recording_served_models() as served:
         asyncio.run(job())
-    assert served == {"glm-5.3-flash": 2}
+    assert served == {"glm-5.3-flash": 8}
 
 
 def test_provenance_names_the_host_only(monkeypatch):
@@ -78,16 +88,15 @@ def test_provenance_names_the_host_only(monkeypatch):
     assert "secret" not in str(p)
 
 
-def test_a_classify_job_records_what_answered(monkeypatch):
+def test_a_classify_job_records_what_answered(fake_llm, monkeypatch):
     from api import job_store
     from api import main as api_main
 
-    monkeypatch.setenv("LLM_PROVIDER", "vllm")
+    fake_llm("glm-5.3-flash")
     monkeypatch.setenv("VLLM_BASE_URL", "http://10.0.10.185:8000/v1/")
-    client = _fake_llm("glm-5.3-flash")
 
     async def fake_pipeline(*args, **kwargs):
-        _ask(client)
+        await _ask()
         return object()
 
     captured = {}
@@ -107,14 +116,14 @@ def test_a_classify_job_records_what_answered(monkeypatch):
     assert captured["llm"]["server"] == "10.0.10.185:8000"
 
 
-def test_a_failed_job_says_what_answered_before_it_failed():
+def test_a_failed_job_says_what_answered_before_it_failed(fake_llm):
     from api import job_store
     from api import main as api_main
 
-    client = _fake_llm("qwen3.8-flash-next")
+    fake_llm("qwen3.8-flash-next")
 
     async def failing_pipeline(*args, **kwargs):
-        _ask(client)
+        await _ask()
         raise ValueError("bad JSON from the model")
 
     job = job_store.create_job(variant={})
@@ -127,14 +136,14 @@ def test_a_failed_job_says_what_answered_before_it_failed():
     assert error["llm"]["servedModels"] == [{"model": "qwen3.8-flash-next", "calls": 1}]
 
 
-def test_a_failed_target_criteria_job_says_what_answered_before_it_failed():
+def test_a_failed_target_criteria_job_says_what_answered_before_it_failed(fake_llm):
     from api import job_store
     from api import main as api_main
 
-    client = _fake_llm("glm-5.3-flash")
+    fake_llm("glm-5.3-flash")
 
     async def failing_criteria(*args, **kwargs):
-        _ask(client)
+        await _ask()
         raise ValueError("no MONDO match")
 
     job = job_store.create_job(variant={})
@@ -149,8 +158,6 @@ def test_a_failed_target_criteria_job_says_what_answered_before_it_failed():
 
 
 def test_a_cancelled_job_is_marked_failed_and_the_cancellation_goes_on():
-    import pytest
-
     from api import job_store
     from api import main as api_main
 
@@ -170,8 +177,6 @@ def test_a_cancelled_job_is_marked_failed_and_the_cancellation_goes_on():
 
 
 def test_a_base_exception_group_marks_the_job_failed():
-    import pytest
-
     from api import job_store
     from api import main as api_main
 

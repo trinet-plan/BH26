@@ -173,7 +173,7 @@ async def main() -> None:
                 continue
 
             note_text = (ROOT / "demo-data" / note_file).read_text(encoding="utf-8")
-            clinical_note = extract_clinical_note(note_text)
+            clinical_note = await extract_clinical_note(note_text)
             # pipeline_interface.run_pipeline()/run_selected_criteria() (the
             # real API path this script validates against) always resolves
             # condition_id via EBI OLS4 after extract_clinical_note() - this

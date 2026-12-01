@@ -40,7 +40,7 @@ config/pp4_reference_records.json before PP4 can produce anything at all.
   acmg_pipeline.hpo_mondo_extraction opens its own TogoMCP connection (used
   for HPO/MONDO normalization); this module instead reuses acmg_pipeline.pipeline's
   existing connect_pubmed() / search_candidate_pmids() / fetch_full_text()
-  / extract_json() (and the shared LLM client from llm_client.get_client()) -
+  / extract_json() (and the LLM gateway, llm_client.chat_text()) -
   the same building blocks the PS3/BS3/PS4 literature workflow already uses -
   rather than duplicating a second PubMed client.
 """
@@ -52,7 +52,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from acmg_pipeline import pipeline
-from acmg_pipeline.llm_client import get_client
+from acmg_pipeline.llm_client import chat_text
 
 EXTRACTION_SYSTEM_PROMPT = """\
 You are a clinical genetics literature-review assistant helping a human
@@ -116,18 +116,11 @@ class LiteratureYieldResult:
 
 
 async def _judge_paper_for_yield(pipeline, gene: str, phenotype_description: str, text: str, pmid: str) -> dict:
-    client, model = get_client()
-    response = client.chat.completions.create(
-        model=model,
-        messages=[
-            {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
-            {"role": "user", "content": (
-                f"Gene: {gene}\nPhenotype of interest: {phenotype_description}\n\n"
-                f"----- BEGIN PAPER TEXT (PMID:{pmid}) -----\n{text}\n----- END PAPER TEXT -----"
-            )},
-        ],
-    )
-    raw = response.choices[0].message.content or ""
+    raw, _stats = await chat_text(EXTRACTION_SYSTEM_PROMPT, (
+        f"Gene: {gene}\nPhenotype of interest: {phenotype_description}\n\n"
+        f"----- BEGIN PAPER TEXT (PMID:{pmid}) -----\n{text}\n----- END PAPER TEXT -----"
+    ))
+    # Only a parse failure means "nothing found"; a failed request still raises, as before.
     try:
         return pipeline.extract_json(raw)
     except Exception:

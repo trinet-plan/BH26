@@ -2,19 +2,21 @@
 llm_client.py
 
 One place that decides which LLM backend every module in this project talks
-to, so switching providers means changing environment variables, not code.
+to, so switching providers means changing environment variables, not code -
+and, since 2026-12, the one place every LLM request goes through (the async
+gateway below: chat_completion() / chat_text() / chat_json()).
 
 [Why an OpenAI-compatible client works for both]
   Every call site in this project (acmg_pipeline.pipeline, .clinical_
   extraction, .hpo_mondo_extraction, and everything downstream of them -
   ps3_bs3.py, pp4_literature_search.py, pp1_segregation_search.py,
   condition_from_literature_search.py) only ever does the same simple thing:
-  `client.chat.completions.create(model=..., messages=[{"role": "system",
-  ...}, {"role": "user", ...}])` and reads `response.choices[0].message.
-  content`. Anthropic's Claude API offers an OpenAI SDK compatibility
-  endpoint that accepts exactly this shape, so switching from the
-  self-hosted vLLM server to Claude needs no new SDK and no call-site
-  changes - only which base_url/api_key/model this one factory hands out.
+  a system message, a user message, and the answer's
+  `choices[0].message.content` (one site also forces a tool call). Anthropic's
+  Claude API offers an OpenAI SDK compatibility endpoint that accepts exactly
+  this shape, so switching from the self-hosted vLLM server to Claude needs no
+  new SDK and no call-site changes - only which base_url/api_key/model this
+  module uses.
 
 [Why this project would want to switch at all]
   Empirically (2026-09-19), every LLM call in this project's logs takes
@@ -34,21 +36,37 @@ to, so switching providers means changing environment variables, not code.
   this environment - the vLLM path (the default, unchanged) has been
   exercised all hackathon; test with a real key before relying on this for
   anything that matters.
+
+[The gateway, 2026-12]
+  Every call used to be a synchronous openai call, even inside `async def`,
+  so a 300 s GLM answer froze the whole event loop (other jobs, the API's
+  polling endpoints). Every call now awaits an AsyncOpenAI client. Settings,
+  all read from the environment / .env:
+    LLM_MAX_CONCURRENCY  requests in flight at once, per event loop (default 1,
+                         one llama.cpp slot; raise it with the server's --parallel)
+    LLM_TIMEOUT_SEC      per-request timeout once the request is sent (default 600;
+                         GLM's long reasoning needs minutes). Time spent queued for
+                         a slot never counts against it.
+    LLM_MAX_RETRIES      the OpenAI SDK's own retries (default 2, the SDK's default)
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextvars
 import json
 import os
-from collections.abc import Iterator
+import re
+import threading
+import time
+import weakref
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from functools import cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx2
-from openai import OpenAI
+from openai import AsyncOpenAI
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -70,11 +88,78 @@ DEFAULT_VLLM_MODEL = "google/gemma-4-26B-A4B-it"
 DEFAULT_CLAUDE_MODEL = "claude-sonnet-5"
 DEFAULT_CLAUDE_BASE_URL = "https://api.anthropic.com/v1/"
 
+DEFAULT_TIMEOUT_SEC = 600.0
+DEFAULT_MAX_RETRIES = 2
+DEFAULT_MAX_CONCURRENCY = 1
+
 
 def get_provider() -> str:
     """'vllm' (default, this project's original self-hosted backend) or
     'claude' - set via LLM_PROVIDER in the environment or .env."""
     return os.environ.get("LLM_PROVIDER", "vllm").strip().lower()
+
+
+def _is_claude(provider: str) -> bool:
+    return provider in ("claude", "anthropic")
+
+
+def requested_model() -> str:
+    """The model name every request asks for (not necessarily what answers - see below)."""
+    if _is_claude(get_provider()):
+        return os.environ.get("ANTHROPIC_MODEL", DEFAULT_CLAUDE_MODEL)
+    return os.environ.get("VLLM_MODEL", DEFAULT_VLLM_MODEL)
+
+
+def _base_url() -> str:
+    if _is_claude(get_provider()):
+        return os.environ.get("ANTHROPIC_BASE_URL_OPENAI_COMPAT", DEFAULT_CLAUDE_BASE_URL)
+    return os.environ.get("VLLM_BASE_URL", "")
+
+
+def _backend() -> tuple[str, str, str]:
+    """(base_url, api_key, model) for whichever provider is configured; raises if incomplete."""
+    if _is_claude(get_provider()):
+        api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+        if not api_key:
+            raise RuntimeError(
+                "LLM_PROVIDER=claude/anthropic requires ANTHROPIC_API_KEY to be set "
+                "(add it to .env yourself - never paste an API key into a chat/agent session)."
+            )
+        return _base_url(), api_key, requested_model()
+
+    base_url = _base_url()
+    api_key = os.environ.get("VLLM_API_KEY", "")
+    if not base_url or not api_key:
+        raise RuntimeError(
+            "VLLM_BASE_URL / VLLM_API_KEY が設定されていません。"
+            "リポジトリ直下に .env を作成してください(.env.example を参照)。"
+        )
+    return base_url, api_key, requested_model()
+
+
+def _env_number(name: str, default, cast, minimum):
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = cast(raw)
+    except ValueError:
+        raise RuntimeError(f"{name} must be a number, got {raw!r}") from None
+    if value < minimum:
+        raise RuntimeError(f"{name} must be at least {minimum}, got {raw!r}")
+    return value
+
+
+def timeout_sec() -> float:
+    return _env_number("LLM_TIMEOUT_SEC", DEFAULT_TIMEOUT_SEC, float, 0.001)
+
+
+def max_retries() -> int:
+    return _env_number("LLM_MAX_RETRIES", DEFAULT_MAX_RETRIES, int, 0)
+
+
+def max_concurrency() -> int:
+    return _env_number("LLM_MAX_CONCURRENCY", DEFAULT_MAX_CONCURRENCY, int, 1)
 
 
 # ---------------------------------------------------------------------------
@@ -84,23 +169,27 @@ def get_provider() -> str:
 # server serves whatever model it loaded and ignores the requested name (seen
 # 2026-12-01: asked for google/gemma-4-26B-A4B-it, answered by
 # qwen3.8-flash-next). So every chat completion's response `model` field is
-# collected, per job, by a response hook on the shared HTTP clients.
+# collected, per job, by a response hook on the gateway's HTTP client.
 # ---------------------------------------------------------------------------
 
 _served: contextvars.ContextVar[dict[str, int] | None] = contextvars.ContextVar("llm_served", default=None)
+# One job's dict can be filled from several requests at once (and, via copied contexts,
+# from several threads), so the read-modify-write below is done under a lock.
+_served_lock = threading.Lock()
 
 
-def _note_served_model(response: httpx2.Response) -> None:
+async def _note_served_model(response: httpx2.Response) -> None:
     served = _served.get()
     if served is None or not response.url.path.endswith("/chat/completions") or response.status_code != 200:
         return
-    response.read()
+    await response.aread()
     try:
         model = json.loads(response.content).get("model")
     except (ValueError, AttributeError):
         return
     if isinstance(model, str) and model:
-        served[model] = served.get(model, 0) + 1
+        with _served_lock:
+            served[model] = served.get(model, 0) + 1
 
 
 @contextmanager
@@ -123,61 +212,179 @@ def llm_provenance(served: dict[str, int]) -> dict:
 
     Only the host of the base URL is given (no key, no path).
     """
-    provider = get_provider()
-    if provider in ("claude", "anthropic"):
-        base_url = os.environ.get("ANTHROPIC_BASE_URL_OPENAI_COMPAT", DEFAULT_CLAUDE_BASE_URL)
-        requested = os.environ.get("ANTHROPIC_MODEL", DEFAULT_CLAUDE_MODEL)
-    else:
-        base_url = os.environ.get("VLLM_BASE_URL", "")
-        requested = os.environ.get("VLLM_MODEL", DEFAULT_VLLM_MODEL)
     return {
-        "provider": provider,
-        "server": urlsplit(base_url).netloc,
-        "requestedModel": requested,
+        "provider": get_provider(),
+        "server": urlsplit(_base_url()).netloc,
+        "requestedModel": requested_model(),
         "servedModels": [{"model": m, "calls": n} for m, n in sorted(served.items())],
     }
 
 
-def _http_client() -> httpx2.Client:
-    # The OpenAI SDK's own default timeout (10 min, 5 s to connect) is kept; only the hook is added.
-    return httpx2.Client(timeout=httpx2.Timeout(600.0, connect=5.0),
-                         event_hooks={"response": [_note_served_model]})
+# ---------------------------------------------------------------------------
+# The gateway
+# ---------------------------------------------------------------------------
 
+class _LoopState:
+    """The client and the concurrency limit for one event loop.
 
-def make_client() -> tuple[OpenAI, str]:
-    """Returns (client, model) for whichever provider is configured.
-
-    Every caller already does its own `client.chat.completions.create(
-    model=model, ...)` - this only decides which server that goes to.
+    Both are bound to the loop they were made on: an asyncio.Semaphore or an httpx2
+    connection pool from a loop that has since closed fails on the next use. Scripts and
+    tests call asyncio.run() many times, so each loop gets its own, made on first use.
     """
-    provider = get_provider()
-    if provider in ("claude", "anthropic"):
-        api_key = os.environ.get("ANTHROPIC_API_KEY", "")
-        if not api_key:
-            raise RuntimeError(
-                "LLM_PROVIDER=claude/anthropic requires ANTHROPIC_API_KEY to be set "
-                "(add it to .env yourself - never paste an API key into a chat/agent session)."
-            )
-        base_url = os.environ.get("ANTHROPIC_BASE_URL_OPENAI_COMPAT", DEFAULT_CLAUDE_BASE_URL)
-        model = os.environ.get("ANTHROPIC_MODEL", DEFAULT_CLAUDE_MODEL)
-        return OpenAI(base_url=base_url, api_key=api_key, http_client=_http_client()), model
 
-    base_url = os.environ.get("VLLM_BASE_URL", "")
-    api_key = os.environ.get("VLLM_API_KEY", "")
-    if not base_url or not api_key:
-        raise RuntimeError(
-            "VLLM_BASE_URL / VLLM_API_KEY が設定されていません。"
-            "リポジトリ直下に .env を作成してください(.env.example を参照)。"
-        )
-    model = os.environ.get("VLLM_MODEL", DEFAULT_VLLM_MODEL)
-    return OpenAI(base_url=base_url, api_key=api_key, http_client=_http_client()), model
+    def __init__(self) -> None:
+        self.semaphore = asyncio.Semaphore(max_concurrency())
+        self._client: tuple[AsyncOpenAI, str] | None = None
+
+    def client(self) -> tuple[AsyncOpenAI, str]:
+        if self._client is None:
+            base_url, api_key, model = _backend()
+            timeout = httpx2.Timeout(timeout_sec(), connect=5.0)
+            http_client = httpx2.AsyncClient(timeout=timeout,
+                                             event_hooks={"response": [_note_served_model]})
+            self._client = (AsyncOpenAI(base_url=base_url, api_key=api_key, timeout=timeout,
+                                        max_retries=max_retries(), http_client=http_client), model)
+        return self._client
 
 
-@cache
-def get_client() -> tuple[OpenAI, str]:
-    """The (client, model) every module shares, made by make_client() on first use.
+_loop_states: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, _LoopState] = weakref.WeakKeyDictionary()
+_loop_states_lock = threading.Lock()
 
-    Nothing is built at import, so importing the pipeline needs no LLM settings; a missing
-    setting raises here, at the first LLM call.
+
+def _loop_state() -> _LoopState:
+    loop = asyncio.get_running_loop()
+    with _loop_states_lock:
+        state = _loop_states.get(loop)
+        if state is None:
+            state = _loop_states[loop] = _LoopState()
+        return state
+
+
+async def chat_completion(messages: list[dict], **options):
+    """One chat completion: the raw response, for a site that needs more than the text.
+
+    Holds one of LLM_MAX_CONCURRENCY slots only while the request (and the SDK's own
+    retries of it) is in flight. The timeout is httpx2's, so it starts when the request
+    is sent - after the slot is acquired - and a queued request never times out.
     """
-    return make_client()
+    state = _loop_state()
+    async with state.semaphore:
+        client, model = state.client()
+        return await client.chat.completions.create(model=model, messages=messages, **options)
+
+
+def _stats(response, elapsed: float) -> dict:
+    return {
+        "elapsed_sec": elapsed,
+        "prompt_tokens": response.usage.prompt_tokens,
+        "completion_tokens": response.usage.completion_tokens,
+        "cache_hit": False,
+    }
+
+
+async def chat_text(system: str, user: str) -> tuple[str, dict]:
+    """Ask with one system and one user message; returns (answer text, stats).
+
+    The text is the message content as sent ("" when there is none), not stripped.
+    """
+    t0 = time.perf_counter()
+    response = await chat_completion([
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ])
+    return response.choices[0].message.content or "", _stats(response, time.perf_counter() - t0)
+
+
+async def chat_json(
+    system: str,
+    user: str,
+    *,
+    cache=None,
+    parse: Callable[[str], dict] | None = None,
+) -> tuple[dict, dict]:
+    """Ask, and parse the answer as JSON; returns (parsed JSON, stats).
+
+    `parse` defaults to extract_json(). A parse failure raises (and nothing is cached).
+
+    `cache`, when passed (an acmg_pipeline.llm_cache.DiskBackedLLMCache or anything with
+    its get()/[...]= protocol), is checked first, keyed on (model, user prompt) - the key
+    pipeline.call_llm_for_judgment() always used, so existing cache files still hit. The
+    system prompt is not part of the key: a cache must only be shared by calls with the
+    same system prompt. A hit returns at once with elapsed_sec=0.0 and cache_hit=True.
+    See llm_cache.py for why freezing one sampled answer per prompt is acceptable there.
+    """
+    parse = parse or extract_json
+    model = requested_model()
+    cached = cache.get((model, user)) if cache is not None else None
+    if cached is not None:
+        parsed, stats = cached
+        return parsed, {**stats, "elapsed_sec": 0.0, "cache_hit": True}
+    text, stats = await chat_text(system, user)
+    parsed = parse(text)
+    if cache is not None:
+        cache[(model, user)] = (parsed, stats)
+    return parsed, stats
+
+
+# ---------------------------------------------------------------------------
+# JSON out of an LLM answer
+# ---------------------------------------------------------------------------
+
+_FENCED_OBJECT = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.DOTALL)
+_THINK_BLOCK = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+_THINK_END = re.compile(r"</think>", re.IGNORECASE)
+
+
+def _extract_json_strict(raw_text: str) -> dict:
+    fence_match = _FENCED_OBJECT.search(raw_text)
+    if fence_match:
+        candidate = fence_match.group(1)
+    else:
+        # naively take everything from the first '{' to the matching last '}'
+        start = raw_text.find("{")
+        end = raw_text.rfind("}")
+        if start == -1 or end == -1 or end <= start:
+            raise ValueError(f"Could not extract JSON from the response: {raw_text[:300]!r}")
+        candidate = raw_text[start:end + 1]
+    return json.loads(candidate)
+
+
+def _extract_json_lenient(raw_text: str) -> dict | None:
+    """The first JSON object in `raw_text` once any reasoning block is removed, or None."""
+    text = _THINK_BLOCK.sub("", raw_text)
+    # A template that prints only the closing tag leaves the reasoning in front of it.
+    ends = list(_THINK_END.finditer(text))
+    if ends:
+        text = text[ends[-1].end():]
+    decoder = json.JSONDecoder()
+    start = text.find("{")
+    while start != -1:
+        try:
+            value, _end = decoder.raw_decode(text, start)
+        except ValueError:
+            pass
+        else:
+            if isinstance(value, dict):
+                return value
+        start = text.find("{", start + 1)
+    return None
+
+
+def extract_json(raw_text: str) -> dict:
+    """
+    Extracts a JSON object from the LLM's response, handling both the case
+    where it is wrapped in a code fence (```json ... ```) and the case where
+    it has explanatory text before/after it.
+
+    Only when that fails: a reasoning model's <think>...</think> block is
+    removed and the first `{` that starts a complete JSON object wins (text
+    after the object, or a stray brace in the prose, no longer spoils it).
+    If that finds nothing either, the first attempt's error is raised.
+    """
+    try:
+        return _extract_json_strict(raw_text)
+    except ValueError as error:  # json.JSONDecodeError is a ValueError
+        lenient = _extract_json_lenient(raw_text)
+        if lenient is None:
+            raise error
+        return lenient
