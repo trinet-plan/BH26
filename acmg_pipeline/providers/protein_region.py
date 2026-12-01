@@ -35,8 +35,11 @@ since 2026-09-17, a UniProt-derived first-pass answer for NF04/NF06.
     the wrong answer on this exact variant, so it is not the rule used. See
     tests/test_pvs1_automated_gates.py's own VHL fixture for the ground truth this was
     checked against.
-  Left unset (None, not False) when UniProt itself could not be resolved (no accession, no
-  features, a fetch error) - an honest gap, same as everywhere else in this project.
+  Left unset (None, not False) when UniProt has no answer (no accession for the gene, no
+  features) - an honest gap, same as everywhere else in this project. When the accession
+  lookup itself fails (TogoID unreachable, or missing from the offline cache) the fields are
+  left unset too, and the resolver also records a provider failure, so the gap is never
+  mistaken for UniProt having nothing there.
 
 [The measurement]
   lost_residues counts the codon itself and everything downstream: total - position + 1. For
@@ -49,14 +52,16 @@ from __future__ import annotations
 
 import hashlib
 
-from acmg_pipeline.criteria.reference_links import gene_to_uniprot_accession
 from acmg_pipeline.providers.nmd import TRUNCATING, NmdPredictionProvider
 from acmg_pipeline.providers.uniprot_features import (
-    CRITICAL_FEATURE_TYPES, fetch_features, feature_interval, is_disordered, overlaps,
+    CRITICAL_FEATURE_TYPES, fetch_features, fetch_uniprot_accession, feature_interval,
+    is_disordered, overlaps,
 )
 
 METHOD = "ensembl_translation_length_protein_loss"
 UNIPROT_METHOD = "uniprot_feature_overlap"
+# The provider name a failure of get_region_relevance() is reported under.
+UNIPROT_REGION_RELEVANCE = "UniProt feature overlap (PVS1 NF04/NF06)"
 
 
 class ProteinRegionProvider:
@@ -82,11 +87,16 @@ class ProteinRegionProvider:
             return None, None, response
         return length, translation.get("id"), response
 
-    def _uniprot_relevance(self, gene, protein_start, total):
-        """A flagged NF04/NF06 first-pass answer from UniProt features, or {} if
-        UniProt itself could not be resolved (honest gap - see module docstring).
+    def get_region_relevance(self, gene, protein_start, total):
+        """A flagged NF04/NF06 first-pass answer from UniProt features, to merge into
+        get_protein_region()'s record, or {} when UniProt has nothing to answer with (no
+        accession for this gene, no features - an honest gap, see module docstring).
+
+        Raises FetchError when the gene's accession could not be looked up (TogoID
+        unreachable, or not in the offline cache): the caller records that as a provider
+        failure, and the measurement record still stands without the relevance fields.
         """
-        accession = gene_to_uniprot_accession(gene)
+        accession = fetch_uniprot_accession(self.client, gene)
         if not accession:
             return {}
         features, response = fetch_features(self.client, accession)
@@ -127,7 +137,11 @@ class ProteinRegionProvider:
         }
 
     def get_protein_region(self, variant, gene, transcript, hgvsc, protein_start):
-        """One automated record when both numbers are known, else none."""
+        """One automated record when both numbers are known, else none.
+
+        The measurement only: the UniProt NF04/NF06 answer is get_region_relevance(), kept
+        apart so that UniProt being unavailable is reported without losing the measurement.
+        """
         if not (gene and transcript and hgvsc) or not isinstance(protein_start, int):
             return []
         if protein_start < 1:
@@ -148,7 +162,6 @@ class ProteinRegionProvider:
         lost = total - protein_start + 1
         digest = hashlib.sha256(
             f"{response['body_sha256']}:{protein_start}".encode("utf-8")).hexdigest()
-        relevance = self._uniprot_relevance(gene, protein_start, total)
         return [{
             "category": "protein_region",
             "variant_key": variant.key,
@@ -175,8 +188,7 @@ class ProteinRegionProvider:
                 "see this module's docstring."
             ),
             "response_sha256": response["body_sha256"],
-            **relevance,
         }]
 
 
-__all__ = ["METHOD", "TRUNCATING", "ProteinRegionProvider"]
+__all__ = ["METHOD", "TRUNCATING", "UNIPROT_REGION_RELEVANCE", "ProteinRegionProvider"]

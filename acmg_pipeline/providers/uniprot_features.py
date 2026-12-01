@@ -8,6 +8,8 @@ LOST interval [protein_start, total_protein_length]) and region_repeat.py
 them - only the interval and the feature types each one reads differ - so it is
 factored once here rather than duplicated per criterion.
 
+fetch_uniprot_accession() is the gene symbol -> accession step both start from.
+
 sequence_complexity() and resolve_covering_entry() exist for region_repeat.py
 alone (protein_region.py never needs a sequence, only features), but live here
 because they operate on the same UniProt entry shape fetch_entry() returns.
@@ -17,8 +19,49 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from urllib.parse import urlencode
+
+from acmg_pipeline.providers.http import FetchError
 
 _UNIPROT_ENTRY_URL = "https://rest.uniprot.org/uniprotkb/{accession}.json"
+# TogoID's public REST API, the same conversion the TogoMCP connector's togoid_convertId
+# tool calls. A gene symbol reaches UniProt only through HGNC: TogoID has no direct
+# hgnc_symbol -> uniprot route (asking for one returns HTTP 400 "no route").
+TOGOID_CONVERT_URL = "https://api.togoid.dbcls.jp/convert"
+_TOGOID_ROUTE = "hgnc_symbol,hgnc,uniprot"
+
+
+def togoid_convert_url(gene_symbol: str) -> str:
+    """The TogoID request that maps a gene symbol (e.g. "MYH7") to UniProt accessions."""
+    return f"{TOGOID_CONVERT_URL}?" + urlencode(
+        {"ids": gene_symbol, "route": _TOGOID_ROUTE, "report": "pair", "format": "json"})
+
+
+def accession_from_togoid(body, gene_symbol: str) -> str | None:
+    """The UniProt accession TogoID paired with `gene_symbol`, or None when it paired none.
+
+    None is TogoID's own answer (an unknown symbol, a gene with no UniProt entry). A body
+    that is not TogoID's answer shape raises FetchError: that is unavailable data, not "no
+    accession".
+    """
+    pairs = body.get("results") if isinstance(body, dict) else None
+    if not isinstance(pairs, list):
+        raise FetchError("INVALID_TOGOID_RESPONSE")
+    for pair in pairs:
+        if isinstance(pair, (list, tuple)) and len(pair) == 2 and pair[0] == gene_symbol:
+            return pair[1]
+    return None
+
+
+def fetch_uniprot_accession(client, gene_symbol: str) -> str | None:
+    """Gene symbol -> UniProt accession through the provider cache (CachedHttpClient).
+
+    Replays from the cache and honours offline mode like every other provider request.
+    Raises FetchError when TogoID could not be reached (or, offline, the answer is not
+    cached) - callers must report that as a failure, never read it as "no accession".
+    """
+    response = client.fetch(togoid_convert_url(gene_symbol), response_format="json")
+    return accession_from_togoid(response["body"], gene_symbol)
 # "Chain" is UniProt's whole-protein-span feature - callers exclude it on purpose,
 # since it always overlaps any interval and would make an overlap check meaningless.
 #

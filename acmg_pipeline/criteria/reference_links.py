@@ -95,12 +95,12 @@ a later VCF INFO field addition needs no signature change here.
 from __future__ import annotations
 
 import re
-from functools import lru_cache
 from urllib.parse import quote
 
 import requests
 
 from acmg_pipeline.constants import ALL_ACMG_CODES
+from acmg_pipeline.providers.uniprot_features import accession_from_togoid, togoid_convert_url
 from acmg_pipeline.vcf_record import VariantRecord
 
 # Each site's own unparameterized landing page: what a builder returns when it
@@ -119,7 +119,6 @@ UNIPROT_URL = "https://www.uniprot.org/"
 # confirmed 2026-09-18 to be the paper whose Table 2 the doc reproduces.
 PP3_BP4_CALIBRATION_URL = "https://pubmed.ncbi.nlm.nih.gov/36413997/"
 
-_TOGOID_CONVERT_URL = "https://api.togoid.dbcls.jp/convert"
 _TOGOID_TIMEOUT_SEC = 15
 
 
@@ -173,61 +172,42 @@ def positional_allele(variant: VariantRecord) -> tuple[str, int, str, str] | Non
     return chrom, int(variant.pos), str(ref).upper(), str(alt).upper()
 
 
-@lru_cache(maxsize=None)
+_FOUND_ACCESSIONS: dict[str, str] = {}
+
+
 def gene_to_uniprot_accession(gene_symbol: str) -> str | None:
     """
-    Helper for uniprot_page_url() (PM1/PM5) below - not itself tied to a
-    specific ACMG code.
+    Best-effort gene symbol -> UniProt accession for the curator-facing links
+    (uniprot_page_url() below, PM1/PM5, and curator_info's UniProt summary) - NOT
+    for evidence. The automated providers (PVS1's NF04/NF06, PM4/BP3) use
+    providers.uniprot_features.fetch_uniprot_accession() instead, which goes
+    through the replayable provider cache, honours offline mode and raises
+    FetchError so an unreachable TogoID is reported as a failure.
 
-    [Why cached]
-      A live, uncached call per invocation - one gene resolves to the same accession
-      every time, but 679-variant validation runs and prepare-demo-online's two-pass
-      architecture (see run_automated_validation_64.py) call this once per variant, not
-      once per gene, and the same gene appears on many variants. protein_region.py
-      (PVS1's NF04/NF06) and region_repeat.py (PM4/BP3) both call this on every
-      matching variant; memoizing by gene_symbol for the life of the process turns a
-      679-call TogoID round trip into (at most) one-per-distinct-gene, which is what
-      made a validation run that used to take ~15 minutes take over an hour once
-      region_repeat.py added a second unrelated call site for the same lookup
-      (2026-09-21).
-
-    Site: TogoID's public REST API (api.togoid.dbcls.jp/convert) - the
-      same ID-conversion service the TogoMCP connector's togoid_convertId
-      tool calls internally; called directly here since TogoMCP itself
-      isn't reachable from this project's own runtime code (it's a
-      connector wired into the Claude Code session, not a server this
-      project's Python process can dial into the way it does
-      pubmed.mcp.claude.com - see acmg_pipeline/pipeline.py's
-      connect_pubmed()).
-    Logic: resolves a gene symbol (e.g. "MYH7") to its UniProt accession
-      (e.g. "P12883") via the 2-hop route "hgnc_symbol,hgnc,uniprot" - a
-      direct hgnc_symbol->uniprot route does not exist in TogoID (confirmed
-      empirically: requesting it returns HTTP 400 "no route", with the
-      2-hop route given in the error's own suggestion). Returns None if the
-      gene symbol doesn't resolve (unknown symbol, network failure, or a
-      real but symbol-less gene) rather than raising - callers building an
-      optional reference link shouldn't crash the whole page over one
-      missing cross-reference.
-    Field: not applicable here - this returns a bare accession string, not
-      a URL. See uniprot_page_url() (its only caller) for where its output
-      ultimately lands.
+    Same TogoID request and the same answer parsing as that function. Returns None
+    when the symbol does not resolve or TogoID could not be reached: an optional
+    reference link should not fail a whole line over one missing cross-reference.
+    Only found accessions are remembered for the life of the process (one gene
+    always maps to the same accession); a failure is never remembered, so a
+    transient TogoID outage does not stick until the process restarts.
+    Field: not applicable here - this returns a bare accession string, not a URL.
     """
+    found = _FOUND_ACCESSIONS.get(gene_symbol)
+    if found:
+        return found
     try:
-        resp = requests.get(
-            _TOGOID_CONVERT_URL,
-            params={"ids": gene_symbol, "route": "hgnc_symbol,hgnc,uniprot",
-                    "report": "pair", "format": "json"},
-            timeout=_TOGOID_TIMEOUT_SEC,
-        )
+        resp = requests.get(togoid_convert_url(gene_symbol), timeout=_TOGOID_TIMEOUT_SEC)
         resp.raise_for_status()
-        data = resp.json()
-        pairs = data.get("results", [])
-    except (requests.RequestException, ValueError):
+        accession = accession_from_togoid(resp.json(), gene_symbol)
+    except (requests.RequestException, ValueError):  # FetchError is a ValueError
         return None
-    for source_id, target_id in pairs:
-        if source_id == gene_symbol:
-            return target_id
-    return None
+    if accession:
+        _FOUND_ACCESSIONS[gene_symbol] = accession
+    return accession
+
+
+# For callers (tests) that reset process-wide lookups between runs.
+gene_to_uniprot_accession.cache_clear = _FOUND_ACCESSIONS.clear
 
 
 def uniprot_page_url(variant: VariantRecord) -> str | None:

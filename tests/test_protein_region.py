@@ -8,10 +8,10 @@ why this default direction was picked, checked against the real VHL c.610G>T gro
 """
 
 import unittest
-from unittest.mock import patch
 
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.criteria.common import reviewed_or_automated
+from acmg_pipeline.providers.http import FetchError
 from acmg_pipeline.providers.protein_region import METHOD, UNIPROT_METHOD, ProteinRegionProvider
 
 from tests.test_nmd import consequence
@@ -23,18 +23,28 @@ def uniprot_feature(feature_type, start, end, description=""):
 
 
 class FakeClient:
-    """Answers the VEP consequence request, the Ensembl lookup, and UniProt from one fake."""
+    """Answers the VEP consequence request, the Ensembl lookup, TogoID and UniProt from one
+    fake. `accession` is what TogoID pairs the gene with (None: no pair); `togoid_error`
+    makes the TogoID request fail the way CachedHttpClient does."""
 
-    def __init__(self, consequences, length=213, protein_id="ENSP00000256474", uniprot_features=()):
+    def __init__(self, consequences, length=213, protein_id="ENSP00000256474", uniprot_features=(),
+                 accession=None, togoid_error=None):
         self.consequences = consequences
         self.length = length
         self.protein_id = protein_id
         self.uniprot_features = list(uniprot_features)
+        self.accession = accession
+        self.togoid_error = togoid_error
         self.urls = []
 
     def fetch(self, url, *, response_format="json", **kwargs):
         self.urls.append(url)
-        if "rest.uniprot.org" in url:
+        if "api.togoid.dbcls.jp" in url:
+            if self.togoid_error is not None:
+                raise self.togoid_error
+            gene = url.split("ids=", 1)[1].split("&", 1)[0]
+            body = {"results": [[gene, self.accession]] if self.accession else []}
+        elif "rest.uniprot.org" in url:
             body = {"features": self.uniprot_features}
         elif "/lookup/id/" in url:
             translation = ({"length": self.length, "id": self.protein_id}
@@ -53,14 +63,16 @@ class ProteinRegionTests(unittest.TestCase):
     def region(self, protein_start=204, *, consequences=None, length=213,
                gene="MYBPC3", transcript="NM_000256.3", hgvsc="NM_000256.3:c.610G>T",
                accession=None, uniprot_features=()):
+        """The measurement with the UniProt relevance merged in, as the resolver does."""
         client = FakeClient(consequences or [consequence(exon="3/3")], length=length,
-                            uniprot_features=uniprot_features)
+                            uniprot_features=uniprot_features, accession=accession)
         provider = ProteinRegionProvider(client, "116")
-        with patch("acmg_pipeline.providers.protein_region.gene_to_uniprot_accession",
-                  return_value=accession):
-            records = provider.get_protein_region(self.variant, gene, transcript, hgvsc,
-                                                   protein_start)
-        return records, client
+        records = provider.get_protein_region(self.variant, gene, transcript, hgvsc,
+                                              protein_start)
+        merged = [{**record, **provider.get_region_relevance(
+            gene, record["protein_start"], record["total_protein_length"])}
+            for record in records]
+        return merged, client
 
     def test_it_measures_what_is_lost_from_the_termination_codon_onwards(self):
         """VHL c.610G>T: p.Glu204Ter in a 213-residue protein, which the panel called
@@ -75,11 +87,24 @@ class ProteinRegionTests(unittest.TestCase):
         self.assertEqual(records[0]["lost_residues"], 1)
 
     def test_no_uniprot_accession_leaves_nf04_nf06_unanswered(self):
-        """Honest gap, not a fabricated default - accession=None simulates
-        gene_to_uniprot_accession() failing to resolve."""
+        """Honest gap, not a fabricated default - accession=None is TogoID answering
+        that the gene has no UniProt accession."""
         record = self.region(accession=None)[0][0]
         self.assertIsNone(record.get("critical_region_disrupted"))
         self.assertNotIn("region_biologically_relevant", record)
+
+    def test_an_unreachable_accession_lookup_raises_instead_of_answering_empty(self):
+        """Unavailable is not "no accession": the resolver records the FetchError as a
+        failure, and the measurement itself does not depend on UniProt at all."""
+        client = FakeClient([consequence(exon="3/3")], accession="P40337",
+                            togoid_error=FetchError("OFFLINE_CACHE_MISS:test"))
+        provider = ProteinRegionProvider(client, "116")
+        records = provider.get_protein_region(self.variant, "MYBPC3", "NM_000256.3",
+                                              "NM_000256.3:c.610G>T", 204)
+        self.assertEqual(records[0]["lost_residues"], 10)
+        self.assertNotIn("region_biologically_relevant", records[0])
+        with self.assertRaises(FetchError):
+            provider.get_region_relevance("MYBPC3", 204, 213)
 
     def test_a_named_domain_overlapping_the_lost_interval_sets_nf04(self):
         record = self.region(

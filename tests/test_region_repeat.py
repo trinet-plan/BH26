@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.criteria.common import reviewed_or_automated
+from acmg_pipeline.providers.http import FetchError
 from acmg_pipeline.providers.region_repeat import METHOD, SEG_TRIGGER_K1, RegionRepeatProvider
 
 RPGR_ORF15_WINDOW = "EGEGEEEEGEEEGEE"  # real UniProt Q92834-6 residues 1030-1045
@@ -73,7 +74,7 @@ class RegionRepeatTests(unittest.TestCase):
         client = FakeClient(default_accession=accession or "P00000", features=uniprot_features,
                             sequence=sequence, entries=entries)
         provider = RegionRepeatProvider(client, "116")
-        with patch("acmg_pipeline.providers.region_repeat.gene_to_uniprot_accession",
+        with patch("acmg_pipeline.providers.region_repeat.fetch_uniprot_accession",
                   return_value=accession):
             records = provider.get_region(self.variant, gene, transcript, protein_id, start, end)
         return records, client
@@ -182,6 +183,35 @@ class RegionRepeatTests(unittest.TestCase):
     def test_a_policy_version_is_required(self):
         with self.assertRaises(ValueError):
             RegionRepeatProvider(FakeClient(), "")
+
+    def test_an_unreachable_accession_lookup_is_a_failure_not_an_empty_answer(self):
+        """TogoID unreachable (or not in the offline cache) must raise FetchError for the
+        resolver to record, never come back as "no region record"."""
+        class Unreachable(FakeClient):
+            def fetch(self, url, **kwargs):
+                if "api.togoid.dbcls.jp" in url:
+                    raise FetchError("OFFLINE_CACHE_MISS:test")
+                return super().fetch(url, **kwargs)
+
+        provider = RegionRepeatProvider(Unreachable(), "116")
+        with self.assertRaises(FetchError):
+            provider.get_region(self.variant, "TEST", "NM_000256.3", "NP_TEST.1", 100, 105)
+
+    def test_the_accession_lookup_goes_through_the_provider_client(self):
+        class Togoid(FakeClient):
+            def fetch(self, url, **kwargs):
+                if "api.togoid.dbcls.jp" in url:
+                    self.urls.append(url)
+                    return {"body": {"results": [["TEST", "P00000"]]}, "body_sha256": "t",
+                            "retrieved_at": "2026-09-21T00:00:00Z"}
+                return super().fetch(url, **kwargs)
+
+        client = Togoid(sequence=HIGH_COMPLEXITY_FILLER)
+        records = RegionRepeatProvider(client, "116").get_region(
+            self.variant, "TEST", "NM_000256.3", "NP_TEST.1", 100, 105)
+        self.assertEqual(len(records), 1)
+        self.assertIn("route=hgnc_symbol%2Chgnc%2Cuniprot", client.urls[0])
+        self.assertTrue(client.urls[1].endswith("/P00000.json"))
 
     # -- Sequence-complexity fallback (RPGR ORF15 has no UniProt feature at all) --
 

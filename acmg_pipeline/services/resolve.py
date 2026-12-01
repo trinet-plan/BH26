@@ -78,7 +78,9 @@ from acmg_pipeline.providers.gnomad_constraint import GnomadConstraintProvider
 from acmg_pipeline.providers.initiation import InitiationProvider
 from acmg_pipeline.providers.mane import ManeTranscriptProvider
 from acmg_pipeline.providers.nmd import TRUNCATING as NMD_TRUNCATING, NmdPredictionProvider
-from acmg_pipeline.providers.protein_region import ProteinRegionProvider
+from acmg_pipeline.providers.protein_region import (
+    UNIPROT_REGION_RELEVANCE, ProteinRegionProvider,
+)
 from acmg_pipeline.providers.region_repeat import RegionRepeatProvider
 from acmg_pipeline.providers.splice_default import SpliceDefaultProvider
 from acmg_pipeline.providers.synonymous_assessment import get_synonymous_assessment
@@ -926,12 +928,23 @@ class ProviderEvidenceResolver:
         except PROVIDER_ERRORS as exc:
             resolved.failures.append({"provider": NmdPredictionProvider.name, "error": str(exc)})
             return
+        region_provider = ProteinRegionProvider(self._external, release)
         try:
-            resolved.records.extend(ProteinRegionProvider(self._external, release)
-                                    .get_protein_region(variant, gene, transcript, hgvsc,
-                                                        annotation.get("protein_start")))
+            records = region_provider.get_protein_region(
+                variant, gene, transcript, hgvsc, annotation.get("protein_start"))
         except PROVIDER_ERRORS as exc:
             resolved.failures.append({"provider": ProteinRegionProvider.name, "error": str(exc)})
+            return
+        # NF04/NF06's UniProt first pass. UniProt being unavailable is a failure to report,
+        # not an empty answer; the measurement record stands without it.
+        for record in records:
+            try:
+                relevance = region_provider.get_region_relevance(
+                    gene, record["protein_start"], record["total_protein_length"])
+            except PROVIDER_ERRORS as exc:
+                resolved.failures.append({"provider": UNIPROT_REGION_RELEVANCE, "error": str(exc)})
+                relevance = {}
+            resolved.records.append({**record, **relevance})
 
     # PM4/BP3's own gate in acmg_pipeline.criteria.regions.evaluate_region() already rejects
     # any other consequence, so a record for one of these is never even looked at otherwise -

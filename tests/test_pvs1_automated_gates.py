@@ -239,19 +239,15 @@ class Pvs1AutomatedGateTests(unittest.TestCase):
         self.assertEqual(self.nodes(result)["V01"], "PASS")
 
     def region(self, protein_start=204, length=213):
-        """The measurement provider's record, with NF04/NF06 left unanswered as it does
-        when UniProt itself cannot be resolved for this gene (mocked here to return no
-        accession, so this test exercises that honest-gap path deterministically rather
-        than depending on a real network lookup for MYBPC3 - see
-        tests/test_protein_region.py for the cases where UniProt DOES answer NF04/NF06)."""
-        from unittest.mock import patch
+        """The measurement provider's record alone, with NF04/NF06 left unanswered - the
+        UniProt first pass is a separate step (get_region_relevance()) not run here, as
+        when UniProt has no answer for this gene. See tests/test_protein_region.py for
+        the cases where UniProt DOES answer NF04/NF06."""
         from tests.test_protein_region import FakeClient as RegionClient
         from acmg_pipeline.providers.protein_region import ProteinRegionProvider
         client = RegionClient([consequence(exon="3/3")], length=length)
-        with patch("acmg_pipeline.providers.protein_region.gene_to_uniprot_accession",
-                  return_value=None):
-            return ProteinRegionProvider(client, "116").get_protein_region(
-                self.variant, GENE, TRANSCRIPT, HGVSC, protein_start)
+        return ProteinRegionProvider(client, "116").get_protein_region(
+            self.variant, GENE, TRANSCRIPT, HGVSC, protein_start)
 
     def relevance(self, **values):
         """The one judgment NF06 needs, as a curator would supply it."""

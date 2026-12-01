@@ -170,6 +170,46 @@ def test_provider_error_is_recorded_not_silently_empty():
     assert resolved.failures == [{"provider": "TogoVar", "error": "TogoVar query failed"}]
 
 
+def test_unreachable_uniprot_lookup_for_pvs1_is_recorded_and_keeps_the_measurement(monkeypatch):
+    """NF04/NF06's UniProt accession lookup failing is a provider failure, not "UniProt
+    has nothing there"; the protein-loss measurement record still stands."""
+    import acmg_pipeline.services.resolve as resolve
+    from acmg_pipeline.providers.http import FetchError
+    from acmg_pipeline.providers.protein_region import UNIPROT_REGION_RELEVANCE
+    from tests.test_nmd import consequence
+    from tests.test_protein_region import FakeClient
+
+    class _Nmd:
+        name = "NMD"
+
+        def __init__(self, *args):
+            pass
+
+        def exon_on_transcript(self, *args):
+            return None
+
+        def get_nmd_prediction(self, *args):
+            return []
+
+    class _Mane:
+        def get_transcript_assessment(self, *args, **kwargs):
+            return []
+
+    monkeypatch.setattr(resolve, "NmdPredictionProvider", _Nmd)
+    resolver = _resolver(_with_pvs1_transcript_gates=True, _mane=_Mane())
+    resolver._external = FakeClient([consequence(exon="3/3")], accession="Q14896",
+                                    togoid_error=FetchError("OFFLINE_CACHE_MISS:togoid"))
+    resolved = resolve.ResolvedEvidence()
+    annotation = {"gene": "MYBPC3", "transcript": "NM_000256.3", "hgvsc": "NM_000256.3:c.610G>T",
+                  "consequences": ["stop_gained"], "protein_start": 204}
+    resolver._add_pvs1_transcript_gates(annotation, VARIANT, resolved)
+
+    assert resolved.failures == [{"provider": UNIPROT_REGION_RELEVANCE,
+                                  "error": "OFFLINE_CACHE_MISS:togoid"}]
+    assert [record["lost_residues"] for record in resolved.records] == [10]
+    assert "region_biologically_relevant" not in resolved.records[0]
+
+
 def test_independent_population_databases_are_aggregated_with_failure_isolation():
     observation = {
         "category": "population", "variant_key": VARIANT.key,
