@@ -45,11 +45,12 @@ produce anything at all.
 
 from __future__ import annotations
 
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, aclosing
 from dataclasses import dataclass, field
 from typing import Optional
 
 from acmg_pipeline import pipeline
+from acmg_pipeline.concurrency import judge_in_windows
 from acmg_pipeline.llm_client import chat_text
 
 EXTRACTION_SYSTEM_PROMPT = """\
@@ -191,26 +192,34 @@ async def search_family_segregation(
             )
             pmids = list(dict.fromkeys(pmids + more))[:max(max_candidates, len(preferred_pmids))]
 
-        for pmid in pmids:
+        async def read(pmid: str) -> dict | None:
             text, _note = await pipeline.fetch_full_text(mcp, pmid)
             if not text:
-                continue
-            data = await _judge_paper_for_segregation(pipeline, gene, hgvsc, text, pmid)
-            if data.get("no_segregation_data_found") or not data.get("family_segregation_described"):
-                continue
-            relatives = _parse_relatives(data.get("relatives"))
-            informative = [r for r in relatives if r.affected_status is not None and r.variant_status is not None]
-            if not informative:
-                continue
-            return LiteratureSegregationResult(
-                found=True,
-                inheritance_pattern=data.get("inheritance_pattern"),
-                ar_case_mode=data.get("ar_case_mode"),
-                relatives=relatives,
-                pmid=pmid,
-                quote=data.get("quote"),
-                reason="confirmed_family_segregation_data_found",
-            )
+                return None
+            return await _judge_paper_for_segregation(pipeline, gene, hgvsc, text, pmid)
+
+        # The first paper in PMID order that answers wins, as in the one-by-one loop; papers
+        # are judged LLM_MAX_CONCURRENCY at a time (see concurrency.judge_in_windows).
+        async with aclosing(judge_in_windows(pmids, read)) as judged:
+            async for pmid, data in judged:
+                if data is None:
+                    continue
+                if data.get("no_segregation_data_found") or not data.get("family_segregation_described"):
+                    continue
+                relatives = _parse_relatives(data.get("relatives"))
+                informative = [r for r in relatives
+                               if r.affected_status is not None and r.variant_status is not None]
+                if not informative:
+                    continue
+                return LiteratureSegregationResult(
+                    found=True,
+                    inheritance_pattern=data.get("inheritance_pattern"),
+                    ar_case_mode=data.get("ar_case_mode"),
+                    relatives=relatives,
+                    pmid=pmid,
+                    quote=data.get("quote"),
+                    reason="confirmed_family_segregation_data_found",
+                )
 
     return LiteratureSegregationResult(
         found=False,

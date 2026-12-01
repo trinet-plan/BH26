@@ -91,11 +91,13 @@ per the user's explicit direction (2026-09-17): "pipelineと繋げて。テス�
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace as _replace
 from typing import Optional
 
 from acmg_pipeline import hpo_mondo_extraction
 from acmg_pipeline.classification import CriterionEvidence, Strength
+from acmg_pipeline.concurrency import run_bounded
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction, Relative
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.criteria.pp1_pp4_strength_table import combined_pp1_pp4_strength
@@ -321,14 +323,36 @@ async def evaluate(
     pp4_preferred_pmids: tuple[str, ...] = ()
     if erepo_client is not None:
         try:
-            pp4_preferred_pmids = tuple(erepo_client.lookup(gene, hgvsc).evidence_pmids)
+            # A blocking HTTP request: off the event loop.
+            pp4_preferred_pmids = tuple(
+                (await asyncio.to_thread(erepo_client.lookup, gene, hgvsc)).evidence_pmids)
         except Exception:
             pp4_preferred_pmids = ()
 
-    reference = (
-        await _build_reference_from_literature(gene, diagnosis, preferred_pmids=pp4_preferred_pmids)
-        if diagnosis else None
-    )
+    # The PP4 yield search, the HPO normalization and the PP1/BS4 segregation search need
+    # nothing from each other, so they run at the same time. Each search opens its own
+    # PubMed session. Whether the segregation search runs is decided on the case's own
+    # relatives, which normalize_hpo() never changes (it only fills in HPO ids).
+    async def find_reference() -> Optional[PP4ReferenceRecord]:
+        if not diagnosis:
+            return None
+        return await _build_reference_from_literature(gene, diagnosis, preferred_pmids=pp4_preferred_pmids)
+
+    async def find_segregation():
+        if clinical_note.family.relatives:
+            return None
+        # Local: pp1_segregation_search imports acmg_pipeline.pipeline, which imports this module.
+        from acmg_pipeline import pp1_segregation_search
+
+        return await pp1_segregation_search.search_family_segregation(
+            gene, hgvsc, hgvsp=hgvsp if hgvsp != "N/A" else None,
+            preferred_pmids=pp4_preferred_pmids)
+
+    reference, normalized_note, segregation = await run_bounded([
+        find_reference,
+        lambda: hpo_mondo_extraction.normalize_hpo(clinical_note),
+        find_segregation,
+    ])
 
     if reference is not None:
         phenotype_match_override = PhenotypeMatchResult(
@@ -352,42 +376,36 @@ async def evaluate(
             testing_method="unspecified", source_citation="",
         )
 
-    clinical_note = await hpo_mondo_extraction.normalize_hpo(clinical_note)
+    clinical_note = normalized_note
 
     # PP1/BS4 need clinical_note.family.relatives, which (like PP4's
     # diagnostic yield above) this project has no curated source for. When
     # nothing is already known, try a live literature search for a family
     # study of this variant (acmg_pipeline.pp1_segregation_search, added
     # 2026-09-18) instead of leaving PP1/BS4 permanently UNKNOWN whenever
-    # the caller has no pedigree data of its own to supply.
+    # the caller has no pedigree data of its own to supply. (The search itself
+    # ran above, alongside the PP4 search - find_segregation().)
     ar_case_mode = None
-    if not clinical_note.family.relatives:
-        # Local: pp1_segregation_search imports acmg_pipeline.pipeline, which imports this module.
-        from acmg_pipeline import pp1_segregation_search
-
-        segregation = await pp1_segregation_search.search_family_segregation(
-            gene, hgvsc, hgvsp=hgvsp if hgvsp != "N/A" else None,
-            preferred_pmids=pp4_preferred_pmids)
-        if segregation.found:
-            ar_case_mode = segregation.ar_case_mode
-            clinical_note = _replace(
-                clinical_note,
-                family=_replace(
-                    clinical_note.family,
-                    inheritance_pattern=(
-                        segregation.inheritance_pattern or clinical_note.family.inheritance_pattern
-                    ),
-                    relatives=[
-                        Relative(
-                            relationship=r.relationship,
-                            affected_status=r.affected_status,
-                            variant_status=r.variant_status,
-                            zygosity=r.zygosity,
-                        )
-                        for r in segregation.relatives
-                    ],
+    if segregation is not None and segregation.found:
+        ar_case_mode = segregation.ar_case_mode
+        clinical_note = _replace(
+            clinical_note,
+            family=_replace(
+                clinical_note.family,
+                inheritance_pattern=(
+                    segregation.inheritance_pattern or clinical_note.family.inheritance_pattern
                 ),
-            )
+                relatives=[
+                    Relative(
+                        relationship=r.relationship,
+                        affected_status=r.affected_status,
+                        variant_status=r.variant_status,
+                        zygosity=r.zygosity,
+                    )
+                    for r in segregation.relatives
+                ],
+            ),
+        )
 
     result = evaluate_locus_evidence(
         clinical_note,

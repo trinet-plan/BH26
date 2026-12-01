@@ -28,11 +28,12 @@ live PubMed search + this project's own LLM, no persistence.
 
 from __future__ import annotations
 
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, aclosing
 from dataclasses import dataclass
 from typing import Optional
 
 from acmg_pipeline import pipeline
+from acmg_pipeline.concurrency import judge_in_windows
 from acmg_pipeline.llm_client import chat_text
 
 EXTRACTION_SYSTEM_PROMPT = """\
@@ -119,23 +120,30 @@ async def search_condition_from_literature(
         mcp = await pipeline.connect_pubmed(stack)
         pmids = await pipeline.search_candidate_pmids(mcp, gene, hgvsp=hgvsp, max_results=max_candidates)
 
-        for pmid in pmids:
+        async def read(pmid: str) -> dict | None:
             text, _note = await pipeline.fetch_full_text(mcp, pmid)
             if not text:
-                continue
-            data = await _judge_paper_for_condition(pipeline, gene, hgvsc, text, pmid)
-            if data.get("no_condition_found") or not data.get("variant_condition_described"):
-                continue
-            condition_name = data.get("condition_name")
-            if not condition_name or not str(condition_name).strip():
-                continue
-            return LiteratureConditionResult(
-                found=True,
-                condition_name=str(condition_name).strip(),
-                pmid=pmid,
-                quote=data.get("quote"),
-                reason="confirmed_variant_condition_found",
-            )
+                return None
+            return await _judge_paper_for_condition(pipeline, gene, hgvsc, text, pmid)
+
+        # The first paper in PMID order that answers wins, as in the one-by-one loop; papers
+        # are judged LLM_MAX_CONCURRENCY at a time (see concurrency.judge_in_windows).
+        async with aclosing(judge_in_windows(pmids, read)) as judged:
+            async for pmid, data in judged:
+                if data is None:
+                    continue
+                if data.get("no_condition_found") or not data.get("variant_condition_described"):
+                    continue
+                condition_name = data.get("condition_name")
+                if not condition_name or not str(condition_name).strip():
+                    continue
+                return LiteratureConditionResult(
+                    found=True,
+                    condition_name=str(condition_name).strip(),
+                    pmid=pmid,
+                    quote=data.get("quote"),
+                    reason="confirmed_variant_condition_found",
+                )
 
     return LiteratureConditionResult(
         found=False,

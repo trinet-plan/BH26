@@ -29,7 +29,8 @@ OpenAI-compatible client) as-is, and wires together the following:
 import asyncio
 import json
 import re
-from contextlib import AsyncExitStack, contextmanager
+import weakref
+from contextlib import AsyncExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
 from datetime import datetime
 from functools import lru_cache
@@ -83,6 +84,7 @@ from acmg_pipeline.automated_core.models import Variant as AutomatedVariant
 from acmg_pipeline.gene_disease import build_assessment_document
 from acmg_pipeline.services.resolve import ProviderEvidenceResolver
 from acmg_pipeline.automated_engine import evaluate_record as evaluate_automated_record, make_services
+from acmg_pipeline.concurrency import mcp_concurrency, run_bounded
 # extract_json is used through this module by the literature-search modules.
 from acmg_pipeline.llm_client import chat_json, extract_json  # noqa: F401
 
@@ -287,9 +289,33 @@ def _rate_limit_retry_after(result) -> float | None:
     return None
 
 
+#
+# [Concurrent requests on one session]
+#   Papers are now read concurrently, so one session can be asked several things at once.
+#   At most ACMG_MCP_CONCURRENCY (default 4) requests are in flight per session; the rest wait
+#   for a slot (not while a rate-limited request sleeps). The limit is per session, not per
+#   process: each job and each literature search has its own session, and a session is never
+#   shared across jobs or variants (see _fetch_full_text_uncached's docstring for why).
+
+_mcp_slots: "weakref.WeakKeyDictionary[ClientSession, asyncio.Semaphore]" = weakref.WeakKeyDictionary()
+
+
+def _mcp_slot(mcp: ClientSession):
+    """The in-flight limit for `mcp`'s requests (`async with`), made on first use."""
+    try:
+        slot = _mcp_slots.get(mcp)
+        if slot is None:
+            slot = _mcp_slots[mcp] = asyncio.Semaphore(mcp_concurrency())
+        return slot
+    except TypeError:
+        # A session that cannot be weakly referenced (a bare test double such as object()).
+        return nullcontext()
+
+
 async def call_tool_safe(mcp: ClientSession, name: str, arguments: dict):
     for attempt in range(MCP_RATE_LIMIT_RETRIES + 1):
-        result = await _call_tool_once(mcp, name, arguments)
+        async with _mcp_slot(mcp):
+            result = await _call_tool_once(mcp, name, arguments)
         retry_after = _rate_limit_retry_after(result)
         if retry_after is None:
             return result
@@ -573,19 +599,66 @@ async def judge_single_paper(
     paper, and both criteria judge the same answer instead of two independent samples.
 
     Everything this paper prints and logs is written as one block when it is done.
+
+    [Concurrent criteria share one read]
+      The dict holds the read as a Task, stored before its first await, so when PS3 and BS3
+      judge the same paper at the same time the second one waits for the first one's read
+      instead of missing the entry and calling the LLM again. The read's own lines go to the
+      block of the paper that started it, as they did when the criteria ran one after another.
+      The waiter is shielded: one criterion being cancelled does not cancel a read another
+      one is waiting for. Whoever owns the dict settles what is left in it
+      (_settle_reads(), see judge_variant_from_shared_input()).
     """
     with _paper_block():
         show(f"\n--- PMID:{pmid} [{criterion}] ---")
-        key = (engine.name, pmid, gene, hgvsc, hgvsp)
-        outcome = paper_outcomes.get(key) if paper_outcomes is not None else None
-        if outcome is None:
+        if paper_outcomes is None:
             outcome = await _read_paper(engine, mcp, pmid, gene, hgvsc, hgvsp, equivalents,
                                         full_text_cache=full_text_cache, llm_cache=llm_cache)
-            if paper_outcomes is not None:
-                paper_outcomes[key] = outcome
         else:
-            show(f"  [reused] PMID:{pmid} was already read for {engine.name} in this job - no new LLM call")
+            key = (engine.name, pmid, gene, hgvsc, hgvsp)
+            reading = paper_outcomes.get(key)
+            if reading is None:
+                reading = paper_outcomes[key] = asyncio.ensure_future(_read_paper(
+                    engine, mcp, pmid, gene, hgvsc, hgvsp, equivalents,
+                    full_text_cache=full_text_cache, llm_cache=llm_cache,
+                    fetch_turns=paper_outcomes))
+            else:
+                show(f"  [reused] PMID:{pmid} was already read for {engine.name} in this job - no new LLM call")
+            outcome = await asyncio.shield(reading)
         return _finalize_paper(engine, outcome, pmid, gene, vcep_name, criterion)
+
+
+async def _settle_reads(paper_outcomes: dict) -> None:
+    """Cancel and wait out every read in `paper_outcomes` that is still running.
+
+    Only matters on a failure or cancellation: on success every read has been awaited by
+    the paper that needed it. Nothing is left running on the job's PubMed session after the
+    caller returns.
+    """
+    pending = [task for task in paper_outcomes.values() if isinstance(task, asyncio.Future)]
+    for task in pending:
+        if not task.done():
+            task.cancel()
+    await asyncio.gather(*pending, return_exceptions=True)
+
+
+async def _fetch_in_turn(mcp: ClientSession, pmid: str, full_text_cache, fetch_turns: dict | None):
+    """fetch_full_text(), one fetch of a given paper at a time per job when there is a cache.
+
+    PS4 and BP5 read the same papers as PS3, with their own prompts. Run one after another,
+    the first fetch of a paper filled the full-text cache and the later ones were cache hits
+    (their note says so, and with a cache that keeps failures an unreadable paper's note
+    reaches the output). Run concurrently, they would all miss. Taking turns per paper - in
+    the order the reads started, which is the criteria order - gives each fetch exactly what
+    it saw when the criteria ran sequentially. Different papers still fetch concurrently.
+    """
+    if full_text_cache is None or fetch_turns is None:
+        return await fetch_full_text(mcp, pmid, cache=full_text_cache)
+    turn = fetch_turns.get(("full_text", pmid))
+    if turn is None:
+        turn = fetch_turns[("full_text", pmid)] = asyncio.Lock()
+    async with turn:
+        return await fetch_full_text(mcp, pmid, cache=full_text_cache)
 
 
 async def _read_paper(
@@ -598,9 +671,10 @@ async def _read_paper(
     equivalents: list[str],
     full_text_cache: dict[str, tuple[str | None, str]] | None = None,
     llm_cache=None,
+    fetch_turns: dict | None = None,
 ) -> _PaperOutcome:
     """Fetch the paper, build the engine's prompt, call the LLM and parse its answer."""
-    full_text, note = await fetch_full_text(mcp, pmid, cache=full_text_cache)
+    full_text, note = await _fetch_in_turn(mcp, pmid, full_text_cache, fetch_turns)
     show(f"[Full text] {note}")
     if not full_text:
         show(f"  -> Full text unavailable; PMID:{pmid} contributes no evidence (skipping the LLM call)")
@@ -743,14 +817,17 @@ async def judge_variant(
     """
     show(f"\n{'='*70}\n[{engine.name} as {criterion}] {gene} {hgvsc} ({hgvsp}) - {len(pmids)} paper(s): {', '.join(pmids)}\n{'='*70}")
 
-    contributions = []
-    for pmid in pmids:
-        contribution = await judge_single_paper(
+    # Every paper is judged at once (the LLM gateway and the per-session MCP limit bound how
+    # much really runs), and the contributions are aggregated in the order of `pmids`, exactly
+    # as the sequential loop did - the aggregate never sees completion order.
+    judged = await run_bounded([
+        lambda pmid=pmid: judge_single_paper(
             engine, mcp, pmid, gene, hgvsc, hgvsp, equivalents, vcep_name, criterion,
             full_text_cache=full_text_cache, llm_cache=llm_cache, paper_outcomes=paper_outcomes,
         )
-        if contribution is not None:
-            contributions.append(contribution)
+        for pmid in pmids
+    ])
+    contributions = [contribution for contribution in judged if contribution is not None]
 
     aggregated = engine.aggregate(contributions)
     show(f"\n[Aggregated across {len(pmids)} paper(s), {len(contributions)} usable]: "
@@ -892,7 +969,8 @@ async def resolve_pmids_for_variant(
     a future change to the resolution strategy (e.g. a better search query,
     or a third PMID source) only needs to happen in one place.
     """
-    erepo_result = erepo_client.lookup(gene, hgvsc)
+    # A blocking HTTP request: off the event loop, so other jobs and polls are still served.
+    erepo_result = await asyncio.to_thread(erepo_client.lookup, gene, hgvsc)
     pmids = erepo_result.evidence_pmids
     show(f"\n[ERepo] {gene} {hgvsc}: found_in_erepo={erepo_result.found_in_erepo}, evidence_pmids={pmids}")
     if pmids:
@@ -983,16 +1061,22 @@ async def judge_variant_from_shared_input(
     # answered by the LLM, parsed) once for both, and only finalized and aggregated per
     # criterion. Two separate LLM calls would be two independent samples of the same
     # question, and PS3 and BS3 could then disagree about the same paper.
+    #
+    # The criteria run concurrently; each one's result depends only on its own papers, so the
+    # dict comes back in `criteria` order with the same contents as the sequential loop.
     paper_outcomes: dict = {}
-    results: dict[str, AggregatedJudgment] = {}
-    for criterion in criteria:
-        engine = ENGINE_BY_CRITERION[criterion]
-        results[criterion] = await judge_variant(
-            engine, mcp, pmids=pmids, gene=gene, hgvsc=hgvsc, hgvsp=hgvsp,
-            equivalents=equivalents, vcep_name=vcep_name, criterion=criterion,
-            full_text_cache=full_text_cache, llm_cache=llm_cache, paper_outcomes=paper_outcomes,
-        )
-    return results
+    try:
+        judged = await run_bounded([
+            lambda criterion=criterion: judge_variant(
+                ENGINE_BY_CRITERION[criterion], mcp, pmids=pmids, gene=gene, hgvsc=hgvsc,
+                hgvsp=hgvsp, equivalents=equivalents, vcep_name=vcep_name, criterion=criterion,
+                full_text_cache=full_text_cache, llm_cache=llm_cache, paper_outcomes=paper_outcomes,
+            )
+            for criterion in criteria
+        ])
+    finally:
+        await _settle_reads(paper_outcomes)
+    return dict(zip(criteria, judged))
 
 
 _IDENTITY_INFO_KEYS = ("GENE", "TRANSCRIPT", "HGVSC", "HGVSP", "CLNVARIATIONID")

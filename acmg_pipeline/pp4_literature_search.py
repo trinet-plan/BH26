@@ -47,11 +47,12 @@ config/pp4_reference_records.json before PP4 can produce anything at all.
 
 from __future__ import annotations
 
-from contextlib import AsyncExitStack
+from contextlib import AsyncExitStack, aclosing
 from dataclasses import dataclass
 from typing import Optional
 
 from acmg_pipeline import pipeline
+from acmg_pipeline.concurrency import judge_in_windows
 from acmg_pipeline.llm_client import chat_text
 
 EXTRACTION_SYSTEM_PROMPT = """\
@@ -203,32 +204,40 @@ async def search_diagnostic_yield(
         # otherwise the panel-inclusive query's own hits would never get a turn.
         pmids = pmids[:max(2 * max_candidates, len(preferred_pmids))]
 
-        broad_panel_fallback: Optional[LiteratureYieldResult] = None
-        for pmid in pmids:
+        async def read(pmid: str) -> dict | None:
             text, _note = await pipeline.fetch_full_text(mcp, pmid)
             if not text:
-                continue
-            data = await _judge_paper_for_yield(pipeline, gene, phenotype_description, text, pmid)
-            if data.get("no_yield_statistic_found") or not data.get("is_overall_yield"):
-                continue
-            percent = data.get("yield_percent_stated")
-            if not isinstance(percent, (int, float)) or not 0 <= percent <= 100:
-                continue
-            ascertainment = data.get("cohort_ascertainment")
-            result = LiteratureYieldResult(
-                found=True,
-                yield_fraction=float(percent) / 100.0,
-                sample_size=data.get("sample_size"),
-                denominator_description=data.get("denominator_description"),
-                quote=data.get("quote"),
-                pmid=pmid,
-                cohort_ascertainment=ascertainment,
-                reason="confirmed_overall_yield_statistic_found",
-            )
-            if ascertainment == "gene_specific":
-                return result
-            if broad_panel_fallback is None:
-                broad_panel_fallback = result
+                return None
+            return await _judge_paper_for_yield(pipeline, gene, phenotype_description, text, pmid)
+
+        # Papers are judged LLM_MAX_CONCURRENCY at a time and taken in PMID order, so the
+        # answer is the one the one-by-one loop found; with more than one slot a few papers
+        # past it may be judged too (see concurrency.judge_in_windows).
+        broad_panel_fallback: Optional[LiteratureYieldResult] = None
+        async with aclosing(judge_in_windows(pmids, read)) as judged:
+            async for pmid, data in judged:
+                if data is None:
+                    continue
+                if data.get("no_yield_statistic_found") or not data.get("is_overall_yield"):
+                    continue
+                percent = data.get("yield_percent_stated")
+                if not isinstance(percent, (int, float)) or not 0 <= percent <= 100:
+                    continue
+                ascertainment = data.get("cohort_ascertainment")
+                result = LiteratureYieldResult(
+                    found=True,
+                    yield_fraction=float(percent) / 100.0,
+                    sample_size=data.get("sample_size"),
+                    denominator_description=data.get("denominator_description"),
+                    quote=data.get("quote"),
+                    pmid=pmid,
+                    cohort_ascertainment=ascertainment,
+                    reason="confirmed_overall_yield_statistic_found",
+                )
+                if ascertainment == "gene_specific":
+                    return result
+                if broad_panel_fallback is None:
+                    broad_panel_fallback = result
 
         if broad_panel_fallback is not None:
             return broad_panel_fallback
