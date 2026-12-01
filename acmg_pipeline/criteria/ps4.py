@@ -51,6 +51,7 @@ from acmg_pipeline.common import (
     MatchStatus, VariantMatchingResult, CuratorHint, FinalResult,
     PaperContribution, AggregatedJudgment,
     aggregate_multi_paper_results as _generic_aggregate_multi_paper_results,
+    is_variant_matched,
     clean_enum_token as _clean_enum_token,
     format_literature_prompt,
 )
@@ -478,7 +479,7 @@ def _pooled_case_series_aggregate(contributions: list[PaperContribution]) -> Opt
     """
     pooled = [
         c for c in contributions
-        if c.result.judgment.variant_matching.match_status != MatchStatus.UNSUCCESSFUL
+        if is_variant_matched(c)
         and (c.result.judgment.case_control_data.affected_carriers or 0) > 0
         and not c.result.judgment.case_control_data.unaffected_carriers
     ]

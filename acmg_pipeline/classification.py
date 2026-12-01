@@ -44,7 +44,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
-from acmg_pipeline.common import AggregatedJudgment, is_not_clear, strength_tier_from_paper_count
+from acmg_pipeline.common import (
+    AggregatedJudgment, is_not_clear, relevant_contributions, strength_tier_from_paper_count,
+)
 from acmg_pipeline.constants import (
     ALL_ACMG_CODES,
     AUTOMATED_CODES,
@@ -56,7 +58,6 @@ from acmg_pipeline.constants import (
     BENIGN_CODES,
     CriterionStatus,
 )
-from acmg_pipeline.gate import MatchStatus
 
 # ============================================================================
 # 1. The full ACMG/AMP 2015 code list
@@ -249,11 +250,7 @@ def from_aggregated_judgment(aggregated: AggregatedJudgment, code: str) -> Crite
     then have to special-case identically to NOT_MET anyway).
     """
     direction = aggregated.aggregated_direction
-    relevant_pmids = [
-        c.pmid for c in aggregated.contributions
-        if c.result.judgment.variant_matching.match_status != MatchStatus.UNSUCCESSFUL
-        and not is_not_clear(c.result.effective_direction)
-    ]
+    relevant_pmids = [c.pmid for c in relevant_contributions(aggregated.contributions)]
     source = f"llm_pipeline:{','.join(f'PMID{p}' for p in relevant_pmids)}" if relevant_pmids else "llm_pipeline:no_usable_paper"
 
     if is_not_clear(direction):

@@ -144,5 +144,28 @@ def test_ps3_and_bs3_make_one_llm_call_per_paper():
     assert results["PS3"].aggregated_direction == ps3_bs3.OverallDirection.BS3
 
 
+def test_from_aggregated_judgment_does_not_count_an_unmatched_paper():
+    """An unsuccessful-match paper is not relevant evidence, whatever its direction says."""
+    from acmg_pipeline import gate
+    from acmg_pipeline.classification import CriterionStatus, Strength, from_aggregated_judgment
+    from acmg_pipeline.common import AggregatedJudgment, FinalResult, PaperContribution
+
+    def contribution(pmid, status):
+        judgment = _judgment("Both assays showed a clear damaging effect.",
+                             [ps3_bs3.ResultDirection.FUNCTIONALLY_ABNORMAL])
+        judgment.variant_matching = VariantMatchingResult(match_status=status)
+        return PaperContribution(pmid, FinalResult(judgment, [], ps3_bs3.OverallDirection.PS3))
+
+    aggregated = AggregatedJudgment(
+        [contribution("1", MatchStatus.MATCHED), contribution("2", MatchStatus.UNSUCCESSFUL)],
+        ps3_bs3.OverallDirection.PS3, [])
+    evidence = from_aggregated_judgment(aggregated, "PS3")
+
+    assert gate.MatchStatus is MatchStatus
+    assert evidence.status == CriterionStatus.MET
+    assert evidence.source == "llm_pipeline:PMID1"
+    assert evidence.strength == Strength.SUPPORTING  # one paper, not two
+
+
 if __name__ == "__main__":
     unittest.main()

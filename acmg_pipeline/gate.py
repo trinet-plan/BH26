@@ -40,6 +40,7 @@ this point. The PVS1 judgment logic itself is not included here.
 """
 
 from __future__ import annotations
+from acmg_pipeline.common import MatchStatus
 from acmg_pipeline.constants import CriterionStatus
 
 import re
@@ -102,10 +103,11 @@ def _indel_position_range(variant_str: str) -> Optional[tuple[int, int]]:
     return None
 
 
-class MatchStatus(Enum):
-    MATCHED = "matched"          # exact match after absorbing notational variation
-    HEURISTIC = "heuristic"      # match within coordinate tolerance (+/-2); needs manual review
-    UNSUCCESSFUL = "unsuccessful"  # no match
+# MatchStatus is the one shared with the per-paper judgments (imported from common.py above).
+# This gate uses MATCHED (exact match after absorbing notational variation), HEURISTIC (match
+# within coordinate tolerance (+/-2); needs manual review) and UNSUCCESSFUL (no match).
+# It used to define its own copy with the same values, which never compared equal to
+# common's - classification.from_aggregated_judgment counted unmatched papers that way.
 
 
 @dataclass

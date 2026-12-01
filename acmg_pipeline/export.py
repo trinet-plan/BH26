@@ -105,8 +105,8 @@ from ga4gh.va_spec.base.core import Agent, Contribution, Direction, Document, Ev
 from ga4gh.va_spec.base.enums import System
 
 from acmg_pipeline.common import (
-    AggregatedJudgment, CuratorHint, MatchStatus, PaperContribution,
-    is_not_clear, strength_tier_from_paper_count,
+    AggregatedJudgment, CuratorHint, PaperContribution,
+    is_not_clear, relevant_contributions, strength_tier_from_paper_count,
 )
 from acmg_pipeline.constants import (  # default_strength is re-exported
     IMPLEMENTED_CODES, PATHOGENIC_CODES, STRENGTH_TO_GA4GH, CriterionStatus, default_strength,
@@ -471,11 +471,7 @@ def build_evidence_line(
     """
     direction = aggregated.aggregated_direction
     all_pmids = [c.pmid for c in aggregated.contributions]
-    relevant_pmids = [
-        c.pmid for c in aggregated.contributions
-        if c.result.judgment.variant_matching.match_status != MatchStatus.UNSUCCESSFUL
-        and not is_not_clear(c.result.effective_direction)
-    ]
+    relevant_pmids = [c.pmid for c in relevant_contributions(aggregated.contributions)]
 
     strength, outcome, strength_disclosure = _strength_blocks(direction, len(relevant_pmids))
     # A not_clear judgment is still reported as not_met, not unknown - PS3/BS3/

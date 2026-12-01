@@ -137,6 +137,23 @@ class AggregatedJudgment:
     aggregation_hints: list[CuratorHint]
 
 
+def is_variant_matched(contribution: PaperContribution) -> bool:
+    """True unless this paper's variant matching failed (or the paper could not be read)."""
+    return contribution.result.judgment.variant_matching.match_status != MatchStatus.UNSUCCESSFUL
+
+
+def relevant_contributions(contributions: list[PaperContribution]) -> list[PaperContribution]:
+    """The papers that count as usable evidence: variant matched, and a direction reached.
+
+    The one definition of "relevant" used by aggregation, export and classification - a paper
+    about another variant, or whose own judgment ended not_clear, counts toward nothing.
+    """
+    return [
+        c for c in contributions
+        if is_variant_matched(c) and not is_not_clear(c.result.effective_direction)
+    ]
+
+
 def aggregate_multi_paper_results(contributions: list[PaperContribution], not_clear: Any) -> AggregatedJudgment:
     """
     Combines the per-paper FinalResult for each cited/searched PMID into a
@@ -164,11 +181,7 @@ def aggregate_multi_paper_results(contributions: list[PaperContribution], not_cl
         conflict requiring human adjudication
     """
     hints: list[CuratorHint] = []
-    relevant = [
-        c for c in contributions
-        if c.result.judgment.variant_matching.match_status != MatchStatus.UNSUCCESSFUL
-        and c.result.effective_direction != not_clear
-    ]
+    relevant = relevant_contributions(contributions)
 
     if not relevant:
         hints.append(CuratorHint(
