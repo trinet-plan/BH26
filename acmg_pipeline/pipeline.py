@@ -98,12 +98,15 @@ from acmg_pipeline.llm_client import get_client
 # bundles exactly those four functions so the same judge_single_paper()/
 # judge_variant() work for all three families unmodified.
 #
-# finalize() is wrapped in a same-shaped lambda for all three engines, even
-# though ps4/segregation's own finalize() only takes (judgment, pmid=...)
-# and ignores gene/vcep_name/criterion - PS3/BS3's finalize() needs all
-# three (for the approved-assay cross-check), so the call site
-# (judge_single_paper) always passes the full set and lets each engine's
-# adapter drop what it doesn't need.
+# The call site (judge_single_paper) always calls finalize(judgment, gene=,
+# vcep_name=, criterion=, pmid=): PS3/BS3's own finalize() needs all of them
+# (for the approved-assay cross-check) and takes them directly. PS4/PP1/BS4/
+# BP5's finalize() only takes (judgment, pmid=...), so _paper_only() drops
+# the rest for them.
+
+def _paper_only(finalize):
+    return lambda judgment, *, pmid, **_context: finalize(judgment, pmid=pmid)
+
 
 class JudgmentEngine:
     def __init__(self, name, build_prompt, from_json, finalize, aggregate, not_clear):
@@ -126,9 +129,7 @@ PS3BS3_ENGINE = JudgmentEngine(
     name="PS3/BS3",
     build_prompt=ps3bs3_mod.build_prompt,
     from_json=ps3bs3_mod.PS3BS3Judgment.from_json,
-    finalize=lambda judgment, gene, vcep_name, criterion, pmid: ps3bs3_mod.finalize(
-        judgment, gene=gene, vcep_name=vcep_name, criterion=criterion, pmid=pmid,
-    ),
+    finalize=ps3bs3_mod.finalize,
     aggregate=ps3bs3_mod.aggregate_multi_paper_results,
     not_clear=ps3bs3_mod.OverallDirection.NOT_CLEAR,
 )
@@ -137,7 +138,7 @@ PS4_ENGINE = JudgmentEngine(
     name="PS4",
     build_prompt=ps4_mod.build_prompt,
     from_json=ps4_mod.PS4Judgment.from_json,
-    finalize=lambda judgment, gene, vcep_name, criterion, pmid: ps4_mod.finalize(judgment, pmid=pmid),
+    finalize=_paper_only(ps4_mod.finalize),
     aggregate=ps4_mod.aggregate_multi_paper_results,
     not_clear=ps4_mod.CaseControlDirection.NOT_CLEAR,
 )
@@ -146,7 +147,7 @@ SEGREGATION_ENGINE = JudgmentEngine(
     name="PP1/BS4",
     build_prompt=seg_mod.build_prompt,
     from_json=seg_mod.SegregationJudgment.from_json,
-    finalize=lambda judgment, gene, vcep_name, criterion, pmid: seg_mod.finalize(judgment, pmid=pmid),
+    finalize=_paper_only(seg_mod.finalize),
     aggregate=seg_mod.aggregate_multi_paper_results,
     not_clear=seg_mod.SegregationDirection.NOT_CLEAR,
 )
@@ -155,7 +156,7 @@ BP5_ENGINE = JudgmentEngine(
     name="BP5",
     build_prompt=bp5_mod.build_prompt,
     from_json=bp5_mod.BP5Judgment.from_json,
-    finalize=lambda judgment, gene, vcep_name, criterion, pmid: bp5_mod.finalize(judgment, pmid=pmid),
+    finalize=_paper_only(bp5_mod.finalize),
     aggregate=bp5_mod.aggregate_multi_paper_results,
     not_clear=bp5_mod.AlternateBasisDirection.NOT_CLEAR,
 )
@@ -261,8 +262,10 @@ async def fetch_full_text(
     don't linger in memory or get reused for an unrelated variant that
     happens to cite the same paper.
     """
-    if cache is not None and pmid in cache:
-        cached_text, cached_note = cache[pmid]
+    # One get(), not `in` then []: a shared cache may evict the entry in between.
+    cached = cache.get(pmid) if cache is not None else None
+    if cached is not None:
+        cached_text, cached_note = cached
         return cached_text, f"{cached_note} [full_text_cache hit - no PubMed MCP call made]"
 
     result = await _fetch_full_text_uncached(mcp, pmid)
@@ -426,8 +429,9 @@ def call_llm_for_judgment(prompt: str, cache=None) -> tuple[dict, dict]:
     marker in stats so callers/logs can tell it apart from a fresh call.
     """
     client, model = get_client()
-    if cache is not None and (model, prompt) in cache:
-        parsed, stats = cache[(model, prompt)]
+    cached = cache.get((model, prompt)) if cache is not None else None
+    if cached is not None:
+        parsed, stats = cached
         return parsed, {**stats, "elapsed_sec": 0.0, "cache_hit": True}
     t0 = time.perf_counter()
     res = client.chat.completions.create(

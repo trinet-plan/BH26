@@ -125,3 +125,67 @@ def test_a_failed_job_says_what_answered_before_it_failed():
     error = job_store.get_job(job.job_id).error
     assert error["message"] == "bad JSON from the model"
     assert error["llm"]["servedModels"] == [{"model": "qwen3.8-flash-next", "calls": 1}]
+
+
+def test_a_failed_target_criteria_job_says_what_answered_before_it_failed():
+    from api import job_store
+    from api import main as api_main
+
+    client = _fake_llm("glm-5.3-flash")
+
+    async def failing_criteria(*args, **kwargs):
+        _ask(client)
+        raise ValueError("no MONDO match")
+
+    job = job_store.create_job(variant={})
+    with patch.object(api_main, "connect_pubmed", new=AsyncMock()), \
+         patch.object(api_main, "run_selected_criteria", new=failing_criteria), \
+         patch.object(api_main, "save_result") as save:
+        asyncio.run(api_main._execute_target_criteria_job(job.job_id, None, "", ("PS3",), {}))
+    error = job_store.get_job(job.job_id).error
+    assert error["message"] == "no MONDO match"
+    assert error["llm"]["servedModels"] == [{"model": "glm-5.3-flash", "calls": 1}]
+    assert save.call_args.kwargs["status"] == "failed"
+
+
+def test_a_cancelled_job_is_marked_failed_and_the_cancellation_goes_on():
+    import pytest
+
+    from api import job_store
+    from api import main as api_main
+
+    async def cancelled_pipeline(*args, **kwargs):
+        raise asyncio.CancelledError()
+
+    job = job_store.create_job(variant={})
+    with patch.object(api_main, "connect_pubmed", new=AsyncMock()), \
+         patch.object(api_main, "run_pipeline", new=cancelled_pipeline), \
+         patch.object(api_main, "save_result"):
+        with pytest.raises(asyncio.CancelledError):
+            asyncio.run(api_main._execute_classify_job(job.job_id, None, "", "G", "c.1A>G", ""))
+    stored = job_store.get_job(job.job_id)
+    assert stored.status == "failed"
+    assert stored.error["type"] == "CancelledError"
+    assert "llm" in stored.error
+
+
+def test_a_base_exception_group_marks_the_job_failed():
+    import pytest
+
+    from api import job_store
+    from api import main as api_main
+
+    async def interrupted_pipeline(*args, **kwargs):
+        raise BaseExceptionGroup("unhandled errors in a TaskGroup",
+                                 [ValueError("bad input"), KeyboardInterrupt()])
+
+    job = job_store.create_job(variant={})
+    with patch.object(api_main, "connect_pubmed", new=AsyncMock()), \
+         patch.object(api_main, "run_pipeline", new=interrupted_pipeline), \
+         patch.object(api_main, "save_result"):
+        with pytest.raises(BaseExceptionGroup):
+            asyncio.run(api_main._execute_classify_job(job.job_id, None, "", "G", "c.1A>G", ""))
+    stored = job_store.get_job(job.job_id)
+    assert stored.status == "failed"
+    assert stored.error["message"] == "bad input"
+    assert stored.error["raised_as"] == "BaseExceptionGroup"

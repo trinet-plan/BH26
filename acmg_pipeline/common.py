@@ -26,14 +26,51 @@ segregation_judgment.py for PP1/BS4, and any future ones).
   Anything about what the LLM is actually asked to extract from a paper
   (the structured JSON schema, the prompt template, the criterion-specific
   safety-net heuristics like PS3/BS3's detect_experiment_conflict) stays in
-  each criterion-specific module, since that part genuinely differs.
+  each criterion-specific module, since that part genuinely differs. Only
+  the mechanics shared by every one of them - filling a template with the
+  variant identity (format_literature_prompt) and cleaning an enum token
+  in the LLM's answer (clean_enum_token) - live here.
 """
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Optional
+
+from acmg_pipeline.inputs import variant_identity
+from acmg_pipeline.vcf_record import VariantRecord
+
+
+def clean_enum_token(raw: str) -> str:
+    """
+    Defensive normalization against the LLM's habit of appending an
+    explanation to an enum value (e.g. "PS3(damaging)", "PS3 (damaging)").
+    Strips everything from the first parenthesis onward and trims whitespace,
+    keeping only the leading token. Non-strings are returned unchanged.
+
+    Added after gemma-4 was observed to actually output "PS3(damaging)" in
+    practice. The prompts have since been tightened to avoid this ambiguity,
+    but since other models could exhibit the same habit, this parsing-side
+    safeguard is kept as a second line of defense.
+    """
+    if not isinstance(raw, str):
+        return raw
+    return re.split(r"[\(（]", raw.strip())[0].strip()
+
+
+def format_literature_prompt(template: str, variant: VariantRecord, full_text: str) -> str:
+    """
+    Fill a criterion module's PROMPT_TEMPLATE with the target variant's
+    identity and the paper text. Every literature template takes exactly
+    these five fields: gene, hgvsc, hgvsp, equivalents, full_text.
+    """
+    gene, hgvsc, hgvsp, equivalents = variant_identity(variant)
+    return template.format(
+        gene=gene, hgvsc=hgvsc, hgvsp=hgvsp,
+        equivalents=", ".join(equivalents), full_text=full_text,
+    )
 
 
 class MatchStatus(str, Enum):

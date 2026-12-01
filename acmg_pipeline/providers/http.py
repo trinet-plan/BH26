@@ -9,6 +9,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from acmg_pipeline.atomic_write import write_text_atomically
+
 
 class FetchError(ValueError):
     """Data unavailable; callers must not interpret this as a negative observation."""
@@ -89,8 +91,9 @@ class CachedHttpClient:
                     "body_sha256": hashlib.sha256(canonical_json(body).encode()).hexdigest(),
                     "retrieved_at": datetime.now(timezone.utc).isoformat()}
         self.cache_dir.mkdir(parents=True, exist_ok=True)
-        # One client per CLI run; no background writers mutate the cache.
-        path.write_text(canonical_json(document) + "\n", encoding="utf-8")
+        # Concurrent API jobs (and other processes on the same volume) share this directory,
+        # so the entry is written aside and renamed: a reader never sees half a file.
+        write_text_atomically(path, canonical_json(document) + "\n")
         self.used[key] = {"path": str(path), "sha256": document["body_sha256"],
                           "retrieved_at": document["retrieved_at"]}
         return document

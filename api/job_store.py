@@ -3,10 +3,12 @@ job_store.py
 doc/docker_api_deployment_plan_v1_ja.md 3章のジョブモデル・状態遷移
 (queued -> running -> succeeded/failed)をプロセス内メモリで管理する。
 
-6章の通りv1(BackgroundTasks構成)向けの最小実装。バックグラウンドタスクは
-Starletteのスレッドプール上で動くため、GETによる読み取りと同時に走りうる
-書き込みに備えて素朴なロックだけ入れてある。永続化やマルチワーカー対応は
-将来タスクキューへ移行する際に差し替える(6章「未決事項」参照)。
+6章の通りv1(BackgroundTasks構成)向けの最小実装。api/main.pyのジョブ関数は
+async defなので、Starletteはスレッドプールではなくイベントループ上で実行する
+(スレッドプールに回るのは同期関数だけ)。同期のGET/DELETEハンドラはスレッド
+プールで動くため、それと同時に走りうる書き込みに備えて素朴なロックだけ入れて
+ある。永続化やマルチワーカー対応は将来タスクキューへ移行する際に差し替える
+(6章「未決事項」参照)。
 """
 
 from __future__ import annotations

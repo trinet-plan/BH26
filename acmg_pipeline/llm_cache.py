@@ -3,7 +3,7 @@ llm_cache.py
 
 Disk-backed cache for LLM judgment calls (acmg_pipeline.pipeline.
 call_llm_for_judgment()), modeled on fulltext_cache.DiskBackedFullTextCache -
-same dict-protocol shape (__contains__/__getitem__/__setitem__), same
+same dict-protocol shape (get/__contains__/__getitem__/__setitem__), same
 one-file-per-key persistence, same size-cap eviction.
 
 [Why this exists, 2026-09-17]
@@ -37,7 +37,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
+
+from acmg_pipeline.atomic_write import write_text_atomically
 
 
 class DiskBackedLLMCache:
@@ -58,20 +61,36 @@ class DiskBackedLLMCache:
         model, prompt = item
         return self._path(model, prompt).is_file()
 
-    def __getitem__(self, item: tuple[str, str]) -> tuple[dict, dict]:
+    def get(self, item: tuple[str, str]) -> tuple[dict, dict] | None:
+        """The entry, or None when there is none.
+
+        One lookup, so an entry evicted between "is it there" and "read it" is a miss rather
+        than an error - use this instead of `in` followed by [].
+        """
         model, prompt = item
         path = self._path(model, prompt)
-        path.touch()  # refresh mtime for the LRU-by-mtime eviction below
-        data = json.loads(path.read_text(encoding="utf-8"))
+        try:
+            # Refresh mtime for the LRU-by-mtime eviction below. os.utime, not Path.touch():
+            # touch() would create an empty file for an entry evicted a moment ago.
+            os.utime(path)
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
         return data["response"], data["stats"]
+
+    def __getitem__(self, item: tuple[str, str]) -> tuple[dict, dict]:
+        value = self.get(item)
+        if value is None:
+            raise KeyError(item)
+        return value
 
     def __setitem__(self, item: tuple[str, str], value: tuple[dict, dict]) -> None:
         model, prompt = item
         response, stats = value
-        path = self._path(model, prompt)
-        path.write_text(
+        # Written aside, then renamed, so a concurrent reader never sees half a file.
+        write_text_atomically(
+            self._path(model, prompt),
             json.dumps({"response": response, "stats": stats}, ensure_ascii=False, indent=2),
-            encoding="utf-8",
         )
         self._evict_if_over_capacity()
 

@@ -36,27 +36,20 @@ own authors consider to (better) explain the patient's phenotype.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
-from acmg_pipeline.inputs import variant_identity
 from acmg_pipeline.vcf_record import VariantRecord
 
 from acmg_pipeline.common import (
     MatchStatus, VariantMatchingResult, CuratorHint, FinalResult,
     PaperContribution, AggregatedJudgment,
     aggregate_multi_paper_results as _generic_aggregate_multi_paper_results,
+    clean_enum_token as _clean_enum_token,
+    format_literature_prompt,
 )
-
-
-def _clean_enum_token(raw: str) -> str:
-    """Same defensive normalization as ps3_bs3.py/ps4.py's own _clean_enum_token."""
-    if not isinstance(raw, str):
-        return raw
-    return re.split(r"[\(（]", raw.strip())[0].strip()
 
 
 # ============================================================================
@@ -240,11 +233,7 @@ def build_prompt(
 ) -> str:
     """Build the literature prompt from the shared criterion input types."""
     del clinical_note
-    gene, hgvsc, hgvsp, equivalents = variant_identity(variant)
-    return PROMPT_TEMPLATE.format(
-        gene=gene, hgvsc=hgvsc, hgvsp=hgvsp,
-        equivalents=", ".join(equivalents), full_text=full_text,
-    )
+    return format_literature_prompt(PROMPT_TEMPLATE, variant, full_text)
 
 
 # ============================================================================

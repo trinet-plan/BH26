@@ -49,7 +49,6 @@ from enum import Enum
 from typing import Optional
 
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
-from acmg_pipeline.inputs import variant_identity
 from acmg_pipeline.vcf_record import VariantRecord
 
 from acmg_pipeline.gate import check_approved_assay, AssayApplicability
@@ -57,25 +56,9 @@ from acmg_pipeline.common import (
     MatchStatus, VariantMatchingResult, CuratorHint, FinalResult,
     PaperContribution, AggregatedJudgment,
     aggregate_multi_paper_results as _generic_aggregate_multi_paper_results,
+    clean_enum_token as _clean_enum_token,
+    format_literature_prompt,
 )
-
-
-def _clean_enum_token(raw: str) -> str:
-    """
-    Defensive normalization against the LLM's habit of appending an
-    explanation to an enum value (e.g. "PS3(damaging)", "PS3 (damaging)").
-    Strips everything from the first parenthesis onward and trims whitespace,
-    keeping only the leading token.
-
-    Added after gemma-4 was observed to actually output "PS3(damaging)" in
-    practice. The prompt (PROMPT_TEMPLATE) has since been tightened to avoid
-    this ambiguity, but since other models could exhibit the same habit, this
-    parsing-side safeguard is kept as a second line of defense.
-    """
-    if not isinstance(raw, str):
-        return raw
-    cleaned = re.split(r"[\(（]", raw.strip())[0].strip()
-    return cleaned
 
 
 # ============================================================================
@@ -339,14 +322,7 @@ def build_prompt(
     though PS3/BS3 is decided from functional literature, not patient data.
     """
     del clinical_note
-    gene, hgvsc, hgvsp, equivalents = variant_identity(variant)
-    return PROMPT_TEMPLATE.format(
-        gene=gene,
-        hgvsc=hgvsc,
-        hgvsp=hgvsp,
-        equivalents=", ".join(equivalents),
-        full_text=full_text,
-    )
+    return format_literature_prompt(PROMPT_TEMPLATE, variant, full_text)
 
 
 # ============================================================================

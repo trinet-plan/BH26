@@ -24,6 +24,10 @@ class MemoryCache:
     def write(self, path, value, **kwargs):
         self.data[str(path)] = value
 
+    def rename(self, source, target):
+        # Entries are written aside and renamed into place (atomic_write).
+        self.data[str(target)] = self.data.pop(str(source))
+
 
 class TransportTests(unittest.TestCase):
     def test_cache_replay_and_integrity(self):
@@ -35,6 +39,7 @@ class TransportTests(unittest.TestCase):
         with patch.object(Path, "exists", lambda p: cache.exists(p)), \
              patch.object(Path, "read_text", lambda p, **kw: cache.read(p, **kw)), \
              patch.object(Path, "write_text", lambda p, v, **kw: cache.write(p, v, **kw)), \
+             patch.object(Path, "replace", lambda p, t: cache.rename(p, t)), \
              patch.object(Path, "mkdir"):
             client = CachedHttpClient("cache", opener=opener, sleeper=lambda _: None)
             first = client.fetch("https://example.org/data", dataset_version="1")
@@ -65,6 +70,7 @@ class TransportTests(unittest.TestCase):
         with patch.object(Path, "exists", lambda p: cache.exists(p)), \
              patch.object(Path, "read_text", lambda p, **kw: cache.read(p, **kw)), \
              patch.object(Path, "write_text", lambda p, v, **kw: cache.write(p, v, **kw)), \
+             patch.object(Path, "replace", lambda p, t: cache.rename(p, t)), \
              patch.object(Path, "mkdir"):
             client = CachedHttpClient("cache", opener=opener, sleeper=lambda _: None)
             first = client.fetch("https://example.org/summary.txt.gz", response_format="text-gz")

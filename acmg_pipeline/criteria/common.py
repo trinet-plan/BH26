@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from acmg_pipeline.constants import DEFAULT_STRENGTH, CriterionStatus, outcome_code  # noqa: F401
 from acmg_pipeline.automated_core.models import CriterionResult, Variant
 from acmg_pipeline.services.population import number, usable_observations
@@ -19,6 +21,80 @@ def result(code, input_data, status, summary, *, strength=None, evidence=None,
         evaluation_context=evaluation_context, decision_trace=decision_trace or [],
         rules_used=rules_used or [], warnings=warnings or [],
     )
+
+
+# What each automated criterion evaluates, appended to its result summary by describe() as
+# "<summary>. <description> Outcome: <STATUS>; <outcome>." so a curator reading one result
+# sees the criterion's scope and the verdict together. Three outcome wordings are in use;
+# they are kept as they are so the published summaries do not change.
+_EVALUATED = {
+    CriterionStatus.MET: "the available evidence satisfies {code}",
+    CriterionStatus.NOT_MET: "{code} was evaluated but its requirements were not satisfied",
+    CriterionStatus.UNKNOWN: "no MET or NOT_MET judgment is made from the available information",
+}
+_POPULATION = {
+    CriterionStatus.MET: "satisfies {code}",
+    CriterionStatus.NOT_MET: "was evaluated but does not satisfy {code}",
+    CriterionStatus.UNKNOWN: "cannot be assigned MET or NOT_MET from the available information",
+}
+# PP5 and BP6 are never scored: an external assertion only points at evidence to review.
+_EXTERNAL_ASSERTION = {CriterionStatus.UNKNOWN: "no MET or NOT_MET judgment is made"}
+_ASSERTION_DESCRIPTION = ("{code} is not scored from an external assertion alone; "
+                          "the primary evidence must be reviewed.")
+
+CRITERION_DESCRIPTIONS = {
+    "PVS1": ("PVS1 evaluates predicted loss-of-function variants only when loss of function is "
+             "an established disease mechanism for the gene.", _EVALUATED),
+    "PS1": ("PS1 compares a missense variant with an independently established pathogenic "
+            "variant producing the same amino-acid substitution.", _EVALUATED),
+    "PM1": ("PM1 evaluates a variant in a reviewed mutational hotspot or critical functional "
+            "domain with no conflicting benign variation.", _EVALUATED),
+    "PM2": ("PM2 evaluates whether reliable population observations satisfy the configured "
+            "rarity threshold.", _POPULATION),
+    "PM4": ("PM4 evaluates protein-length changes caused by an in-frame insertion, in-frame "
+            "deletion, or stop-loss variant.", _EVALUATED),
+    "PM5": ("PM5 compares a missense variant with an independently established pathogenic "
+            "variant causing a different amino-acid substitution at the same residue.", _EVALUATED),
+    "PP2": ("PP2 evaluates missense variants in genes where missense is an established disease "
+            "mechanism and benign missense variation is constrained.", _EVALUATED),
+    "PP3": ("PP3 evaluates calibrated computational evidence supporting a damaging effect.",
+            _EVALUATED),
+    "PP5": (_ASSERTION_DESCRIPTION, _EXTERNAL_ASSERTION),
+    "BA1": ("BA1 evaluates whether population allele frequency exceeds the stand-alone benign "
+            "threshold after exception review.", _POPULATION),
+    "BS1": ("BS1 evaluates whether population allele frequency exceeds the reviewed maximum "
+            "credible frequency for the disease context.", _POPULATION),
+    "BS2": ("BS2 evaluates whether a population database reports this variant's genotype count "
+            "(homozygotes for a recessive disorder, hemizygotes for an X-linked one) too high "
+            "for a fully penetrant, early-onset presentation to be plausible.", _POPULATION),
+    "BP1": ("BP1 evaluates missense variants in genes where disease is predominantly caused by "
+            "truncating variants rather than missense variation.", _EVALUATED),
+    "BP3": ("BP3 evaluates in-frame insertions or deletions in a repetitive region without "
+            "known function.", _EVALUATED),
+    "BP4": ("BP4 evaluates calibrated computational evidence supporting a benign effect.",
+            _EVALUATED),
+    "BP6": (_ASSERTION_DESCRIPTION, _EXTERNAL_ASSERTION),
+    "BP7": ("BP7 evaluates synonymous variants outside splice-critical regions when splice "
+            "prediction evidence supports a benign interpretation.", _EVALUATED),
+}
+
+
+def describe(code, status, summary):
+    """``summary`` followed by what ``code`` evaluates and the outcome in words."""
+    description, outcomes = CRITERION_DESCRIPTIONS[code]
+    return (f"{summary.rstrip('.')}. {description.format(code=code)} "
+            f"Outcome: {status.value.upper()}; {outcomes[status].format(code=code)}.")
+
+
+def described_result(code, input_data, status, summary, **kwargs):
+    """result(), with the criterion's description and outcome appended to the summary."""
+    return result(code, input_data, status, describe(code, status, summary), **kwargs)
+
+
+def with_description(code, criterion_result):
+    """The same, for a result a shared evaluator (regions, comparator, ...) already built."""
+    return replace(criterion_result, summary=describe(code, criterion_result.status,
+                                                      criterion_result.summary))
 
 
 # "This criterion does not apply to this variant" and "this criterion could not be decided"

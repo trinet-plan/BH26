@@ -90,29 +90,54 @@ def describe_failure(exc: BaseException) -> dict:
     return error
 
 
-async def _execute_classify_job(job_id: str, record, clinical_note: str, gene: str, hgvsc: str, hgvsp: str,
-                                extraction: ClinicalNoteExtraction | None = None) -> None:
+def _variant_identity(record) -> dict:
+    """The gene/hgvsc/hgvsp a job and its saved result are labelled with."""
+    return {"gene": record.info.get("GENE", ""), "hgvsc": record.info.get("HGVSC", ""),
+            "hgvsp": record.info.get("HGVSP", "")}
+
+
+async def _run_job(job_id: str, *, endpoint: str, variant: dict, criteria, evaluate) -> None:
+    """Run one background job and record how it ended, in the job store and as a saved result.
+
+    `evaluate(served)` returns the job's payload; `served` is the dict recording_served_models()
+    fills, so a payload can carry its own LLM provenance. Whatever escapes it marks the job
+    failed with the LLM provenance up to that point, so no job is left at "running". Anything
+    that is not an Exception (a cancellation, KeyboardInterrupt, or a group holding one) is
+    re-raised once recorded, so it still stops what it was meant to stop.
+    """
     mark_running(job_id)
     with recording_served_models() as served:
         try:
-            async with AsyncExitStack() as stack:
-                mcp = await connect_pubmed(stack)
-                output = await run_pipeline(
-                    record, clinical_note,
-                    mcp=mcp, erepo_client=ERepoClient(), extraction=extraction,
-                    full_text_cache=full_text_cache(),
-                )
-            va_spec = build_variant_statement(output, gene=gene, hgvsc=hgvsc, hgvsp=hgvsp,
-                                              llm=llm_provenance(served))
-        except Exception as e:
+            payload = await evaluate(served)
+        except BaseException as e:
             error = describe_failure(e) | {"llm": llm_provenance(served)}
             mark_failed(job_id, error)
-            save_result(endpoint="classify_criteria", variant={"gene": gene, "hgvsc": hgvsc, "hgvsp": hgvsp},
-                        criteria=None, payload=error, status="failed", identifier=job_id)
+            save_result(endpoint=endpoint, variant=variant, criteria=criteria, payload=error,
+                        status="failed", identifier=job_id)
+            if not isinstance(e, Exception):
+                raise
             return
-    mark_succeeded(job_id, va_spec)
-    save_result(endpoint="classify_criteria", variant={"gene": gene, "hgvsc": hgvsc, "hgvsp": hgvsp},
-                criteria=None, payload=va_spec, status="succeeded", identifier=job_id)
+    mark_succeeded(job_id, payload)
+    save_result(endpoint=endpoint, variant=variant, criteria=criteria, payload=payload,
+                status="succeeded", identifier=job_id)
+
+
+async def _execute_classify_job(job_id: str, record, clinical_note: str, gene: str, hgvsc: str, hgvsp: str,
+                                extraction: ClinicalNoteExtraction | None = None) -> None:
+    async def evaluate(served):
+        async with AsyncExitStack() as stack:
+            mcp = await connect_pubmed(stack)
+            output = await run_pipeline(
+                record, clinical_note,
+                mcp=mcp, erepo_client=ERepoClient(), extraction=extraction,
+                full_text_cache=full_text_cache(),
+            )
+        return build_variant_statement(output, gene=gene, hgvsc=hgvsc, hgvsp=hgvsp,
+                                       llm=llm_provenance(served))
+
+    await _run_job(job_id, endpoint="classify_criteria",
+                   variant={"gene": gene, "hgvsc": hgvsc, "hgvsp": hgvsp}, criteria=None,
+                   evaluate=evaluate)
 
 
 @app.post("/v1/classify_criteria", status_code=202)
@@ -126,13 +151,11 @@ def submit_classify_criteria(request: ClassifyCriteriaRequest, background_tasks:
     except (ValueError, KeyError, TypeError) as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    gene = record.info.get("GENE", "")
-    hgvsc = record.info.get("HGVSC", "")
-    hgvsp = record.info.get("HGVSP", "")
-    job = create_job(variant={"gene": gene, "hgvsc": hgvsc, "hgvsp": hgvsp})
+    variant = _variant_identity(record)
+    job = create_job(variant=variant)
     background_tasks.add_task(
         _execute_classify_job, job.job_id, record, request.clinical_note,
-        gene, hgvsc, hgvsp, extraction,
+        variant["gene"], variant["hgvsc"], variant["hgvsp"], extraction,
     )
     return {"job_id": job.job_id, "status": job.status, "poll_url": f"/v1/classify_criteria/{job.job_id}"}
 
@@ -163,24 +186,19 @@ def _canonicalize_criteria(criteria: list[str]) -> tuple[str, ...]:
 
 async def _execute_target_criteria_job(job_id: str, record, clinical_note: str,
                                        criteria: tuple[str, ...], variant: dict) -> None:
-    mark_running(job_id)
-    try:
+    # The payload is {code: EvidenceLine} with no place for provenance, so here the LLM
+    # provenance is recorded only when the job fails.
+    async def evaluate(served):
         async with AsyncExitStack() as stack:
             mcp = await connect_pubmed(stack)
-            evidence_lines = await run_selected_criteria(
+            return await run_selected_criteria(
                 record, clinical_note, criteria,
                 mcp=mcp, erepo_client=ERepoClient(),
                 full_text_cache=full_text_cache(),
             )
-    except Exception as e:
-        error = describe_failure(e)
-        mark_failed(job_id, error)
-        save_result(endpoint="get_evidence_line_by_target_criteria", variant=variant,
-                    criteria=criteria, payload=error, status="failed", identifier=job_id)
-        return
-    mark_succeeded(job_id, evidence_lines)
-    save_result(endpoint="get_evidence_line_by_target_criteria", variant=variant,
-                criteria=criteria, payload=evidence_lines, status="succeeded", identifier=job_id)
+
+    await _run_job(job_id, endpoint="get_evidence_line_by_target_criteria", variant=variant,
+                   criteria=criteria, evaluate=evaluate)
 
 
 @app.post("/v1/get_evidence_line_by_target_criteria")
@@ -198,24 +216,20 @@ async def submit_evidence_line_by_target_criteria(
         raise HTTPException(status_code=400, detail=str(e))
 
     criteria = _canonicalize_criteria(request.criteria)
+    variant = _variant_identity(record)
 
     if not needs_literature_workflow(criteria):
         evidence_lines = await run_selected_criteria(record, request.clinical_note, criteria)
         # No job is created for a synchronous answer, so without this the result
         # exists only in the response body.
         save_result(
-            endpoint="get_evidence_line_by_target_criteria",
-            variant={"gene": record.info.get("GENE", ""), "hgvsc": record.info.get("HGVSC", ""),
-                     "hgvsp": record.info.get("HGVSP", "")},
+            endpoint="get_evidence_line_by_target_criteria", variant=variant,
             criteria=criteria, payload=evidence_lines, status="succeeded",
             identifier=uuid.uuid4().hex,
         )
         return {"status": "succeeded", "criteria": list(criteria), "evidence_lines": evidence_lines}
 
-    gene = record.info.get("GENE", "")
-    hgvsc = record.info.get("HGVSC", "")
-    hgvsp = record.info.get("HGVSP", "")
-    job = create_job(variant={"gene": gene, "hgvsc": hgvsc, "hgvsp": hgvsp, "criteria": list(criteria)})
+    job = create_job(variant=variant | {"criteria": list(criteria)})
     background_tasks.add_task(_execute_target_criteria_job, job.job_id, record,
                               request.clinical_note, criteria, job.variant)
     return {

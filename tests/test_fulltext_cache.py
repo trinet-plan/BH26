@@ -1,3 +1,7 @@
+import asyncio
+
+import pytest
+
 from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
 
 
@@ -70,3 +74,43 @@ def test_api_cache_uses_env_dir(monkeypatch, tmp_path):
         assert main.full_text_cache() is cache  # one cache shared by every job
     finally:
         main.full_text_cache.cache_clear()
+
+
+def test_get_is_none_for_a_missing_entry(tmp_path):
+    cache = DiskBackedFullTextCache(tmp_path)
+    assert cache.get("404") is None
+    with pytest.raises(KeyError):
+        cache["404"]
+
+
+def test_get_is_none_after_another_job_evicts_the_entry(tmp_path):
+    """Jobs share one cache: an entry can vanish between `in` and reading it."""
+    cache = DiskBackedFullTextCache(tmp_path)
+    cache["5"] = ("body", "n")
+    assert "5" in cache
+    (tmp_path / "5.json").unlink()  # another job's eviction
+    assert cache.get("5") is None
+
+
+def _fetch(cache, monkeypatch):
+    from acmg_pipeline import pipeline
+
+    async def fetched(mcp, pmid):
+        return "fresh", "Fetched from PubMed."
+
+    monkeypatch.setattr(pipeline, "_fetch_full_text_uncached", fetched)
+    return asyncio.run(pipeline.fetch_full_text(None, "9", cache=cache))
+
+
+def test_fetch_full_text_fetches_again_when_the_entry_was_evicted(tmp_path, monkeypatch):
+    cache = DiskBackedFullTextCache(tmp_path)
+    assert _fetch(cache, monkeypatch) == ("fresh", "Fetched from PubMed.")
+    (tmp_path / "9.json").unlink()  # another job's eviction
+    assert _fetch(cache, monkeypatch) == ("fresh", "Fetched from PubMed.")
+    assert cache.get("9") == ("fresh", "Fetched from PubMed.")
+
+
+def test_fetch_full_text_still_takes_a_plain_dict(monkeypatch):
+    text, note = _fetch({"9": ("cached", "n")}, monkeypatch)
+    assert text == "cached"
+    assert note == "n [full_text_cache hit - no PubMed MCP call made]"

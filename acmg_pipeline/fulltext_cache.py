@@ -21,7 +21,7 @@ than one big file, so a single write only touches one small file and a
 crash mid-run can't corrupt entries already on disk.
 
 fetch_full_text()'s `cache` parameter only ever uses the dict protocol
-(`in`, `[...]`, `[...] = ...`), so this class is a drop-in replacement for
+(`.get(...)`, `[...] = ...`), so this class is a drop-in replacement for
 a plain dict - pass ONE instance for the whole run (not one per variant)
 to get cross-variant AND cross-run sharing.
 
@@ -47,9 +47,9 @@ to get cross-variant AND cross-run sharing.
 from __future__ import annotations
 
 import json
-import os
-import threading
 from pathlib import Path
+
+from acmg_pipeline.atomic_write import write_text_atomically
 
 
 class DiskBackedFullTextCache:
@@ -71,20 +71,32 @@ class DiskBackedFullTextCache:
     def __contains__(self, pmid: str) -> bool:
         return self._path(pmid).exists()
 
-    def __getitem__(self, pmid: str) -> tuple[str | None, str]:
-        data = json.loads(self._path(pmid).read_text(encoding="utf-8"))
+    def get(self, pmid: str) -> tuple[str | None, str] | None:
+        """The entry, or None when there is none.
+
+        One read, so an entry another job evicts between "is it there" and "read it" is a
+        miss rather than a FileNotFoundError - use this instead of `in` followed by [].
+        """
+        try:
+            data = json.loads(self._path(pmid).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
         return data["full_text"], data["note"]
+
+    def __getitem__(self, pmid: str) -> tuple[str | None, str]:
+        value = self.get(pmid)
+        if value is None:
+            raise KeyError(pmid)
+        return value
 
     def __setitem__(self, pmid: str, value: tuple[str | None, str]) -> None:
         full_text, note = value
         if not self.keep_failures and (full_text is None or "Failed to parse" in note):
             return
-        # Write aside, then rename: another process sharing the directory (two pipeline
+        # Written aside, then renamed: another process sharing the directory (two pipeline
         # containers on one volume) must never read a half-written file.
-        target = self._path(pmid)
-        tmp = target.with_name(f".{target.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-        tmp.write_text(json.dumps({"full_text": full_text, "note": note}, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, target)
+        write_text_atomically(self._path(pmid),
+                              json.dumps({"full_text": full_text, "note": note}, ensure_ascii=False))
         self._evict_if_over_capacity()
 
     def _evict_if_over_capacity(self) -> None:
