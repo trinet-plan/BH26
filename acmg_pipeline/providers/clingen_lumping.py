@@ -34,6 +34,7 @@ import csv
 import html
 import io
 import re
+import threading
 
 CURATION_INDEX = "https://search.clinicalgenome.org/kb/gene-validity/download"
 METHOD = "clingen_lumping_and_splitting"
@@ -130,12 +131,14 @@ class ClinGenLumpingProvider:
         self.resolver = resolver
         self.index_url = index_url
         self._index = None
+        self._index_lock = threading.Lock()
 
     def index(self):
-        if self._index is None:
-            response = self.client.fetch(self.index_url, response_format="text")
-            self._index = parse_index(response["body"])
-        return self._index
+        with self._index_lock:
+            if self._index is None:
+                response = self.client.fetch(self.index_url, response_format="text")
+                self._index = parse_index(response["body"])
+            return self._index
 
     def _mondo(self, identifiers):
         """MONDO terms for the phenotypes that resolve, and the identifiers that did not."""

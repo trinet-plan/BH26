@@ -52,10 +52,14 @@ searches, the PM1 hotspot search), so that logic exists once.
   it in `ResolvedEvidence.failures`.
 """
 
+import contextvars
+import threading
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 from acmg_pipeline.automated_core.models import Variant
+from acmg_pipeline.concurrency import provider_concurrency
 from acmg_pipeline.providers.clinvar import (
     VCV, ClinVarComparatorProvider, ClinVarHotspotProvider, ClinVarProvider,
 )
@@ -153,6 +157,41 @@ class ResolvedEvidence:
                 existing[key] = _extend_unique(existing.get(key) or [], value)
             elif value is not None:
                 existing.setdefault(key, value)
+
+
+class _StepEvidence(ResolvedEvidence):
+    """What one provider step produced, held until resolve() merges it in step order.
+
+    A step writes here exactly as it would into the result itself. Records, failures and
+    identity evidence are appended on merge; note() calls are recorded and replayed into the
+    result's note(), because a manifest entry is merged with an earlier one of the same
+    provider - which is only the same as before if the calls arrive in the same order.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self._notes: list[tuple[str, dict]] = []
+
+    def note(self, provider, **kwargs):
+        self._notes.append((provider, kwargs))
+
+    def merge_into(self, resolved: ResolvedEvidence) -> None:
+        resolved.records.extend(self.records)
+        resolved.failures.extend(self.failures)
+        resolved.identity_evidence.extend(self.identity_evidence)
+        for provider, kwargs in self._notes:
+            resolved.note(provider, **kwargs)
+
+
+def _run_step(step) -> _StepEvidence:
+    out = _StepEvidence()
+    step(out)
+    return out
+
+
+def _submit_step(pool: ThreadPoolExecutor, step) -> Future:
+    # A thread does not inherit the caller's context variables by itself.
+    return pool.submit(contextvars.copy_context().run, _run_step, step)
 
 
 def _extend_unique(existing, addition):
@@ -356,6 +395,12 @@ class ProviderEvidenceResolver:
         self._clingen_gene_validity = None
         self._gnomad_constraint = None
         self._ensembl = None
+        # The lazily built providers above are shared by provider steps running in threads
+        # (resolve()), so each is built under this lock, once.
+        self._lazy_lock = threading.RLock()
+
+    # For an instance built without __init__ (tests stub the providers that way): one shared lock.
+    _lazy_lock = threading.RLock()
 
     @classmethod
     def from_config(cls, automated_config: dict) -> "ProviderEvidenceResolver":
@@ -390,10 +435,11 @@ class ProviderEvidenceResolver:
         )
 
     def _ensembl_provider(self) -> EnsemblIdentityProvider:
-        if self._ensembl is None:
-            release = self._ensembl_release or EnsemblIdentityProvider.current_release(self._client)
-            self._ensembl = EnsemblIdentityProvider(self._client, release)
-        return self._ensembl
+        with self._lazy_lock:
+            if self._ensembl is None:
+                release = self._ensembl_release or EnsemblIdentityProvider.current_release(self._client)
+                self._ensembl = EnsemblIdentityProvider(self._client, release)
+            return self._ensembl
 
     def _suite(self) -> VariantProviderSuite:
         return VariantProviderSuite(
@@ -404,15 +450,16 @@ class ProviderEvidenceResolver:
         )
 
     def _population_providers(self):
-        if self._population is None:
-            # An empty list is "no population sources", distinct from None, which means the
-            # registry's own defaults. A caller that supplies its own frequencies, or wants
-            # none, has to be able to say so without the defaults firing behind it.
-            self._population = (
-                [] if self._population_sources == []
-                else build_population_providers(self._external, self._population_sources)
-            )
-        return self._population
+        with self._lazy_lock:
+            if self._population is None:
+                # An empty list is "no population sources", distinct from None, which means the
+                # registry's own defaults. A caller that supplies its own frequencies, or wants
+                # none, has to be able to say so without the defaults firing behind it.
+                self._population = (
+                    [] if self._population_sources == []
+                    else build_population_providers(self._external, self._population_sources)
+                )
+            return self._population
 
     @property
     def identity_provider(self) -> EnsemblIdentityProvider:
@@ -435,25 +482,60 @@ class ProviderEvidenceResolver:
         return {"identity": self._client, "external": self._external}
 
     def resolve(self, identity: dict, variant: Variant) -> ResolvedEvidence:
-        """Resolve variant identity plus the parser-owned CONDITION supplied by the caller."""
+        """Resolve variant identity plus the parser-owned CONDITION supplied by the caller.
+
+        [The steps run concurrently, the result is merged in a fixed order]
+          After the Ensembl annotation, which everything else reads, the provider steps
+          below are independent HTTP lookups, so they run in a thread pool
+          (ACMG_PROVIDER_CONCURRENCY threads, default 8). Each step writes into its own
+          _StepEvidence, and those are merged into the result in the order the steps are
+          listed - records, failures and manifest entries come out exactly as they did when
+          the steps ran one after another.
+
+          The one dependency: _add_disease_matching() annotates the gene_disease records
+          the mechanism steps before it produced (dosage, G2P, CSpec), in place. It runs
+          once every step listed before it has been merged, against the merged result,
+          while the later steps carry on.
+        """
         resolved = ResolvedEvidence()
         annotation, predictions = self._annotate(identity, variant, resolved)
         if annotation is not None:
             resolved.records.append(annotation)
             resolved.records.extend(predictions)
-        self._add_synonymous_assessment(annotation, predictions, variant, resolved)
-        self._add_population(variant, resolved)
-        self._add_lof_mechanism(annotation, variant, resolved)
-        self._add_gene2phenotype_mechanism(annotation, variant, resolved)
-        self._add_cspec_mechanism(annotation, variant, resolved)
-        self._add_gene_disease_associations(annotation, variant, resolved)
-        self._add_disease_matching(annotation, identity, resolved)
-        self._add_gene_disease_draft(annotation, variant, identity, resolved)
-        self._add_splice_default(annotation, variant, resolved)
-        self._add_initiation_assessment(annotation, variant, identity, resolved)
-        self._add_pvs1_transcript_gates(annotation, variant, resolved)
-        self._add_region_assessment(annotation, variant, resolved)
+        before_disease_matching = [
+            lambda out: self._add_synonymous_assessment(annotation, predictions, variant, out),
+            lambda out: self._add_population(variant, out),
+            lambda out: self._add_lof_mechanism(annotation, variant, out),
+            lambda out: self._add_gene2phenotype_mechanism(annotation, variant, out),
+            lambda out: self._add_cspec_mechanism(annotation, variant, out),
+            lambda out: self._add_gene_disease_associations(annotation, variant, out),
+        ]
+        after_disease_matching = [
+            lambda out: self._add_gene_disease_draft(annotation, variant, identity, out),
+            lambda out: self._add_splice_default(annotation, variant, out),
+            lambda out: self._add_initiation_assessment(annotation, variant, identity, out),
+            lambda out: self._add_pvs1_transcript_gates(annotation, variant, out),
+            lambda out: self._add_region_assessment(annotation, variant, out),
+            lambda out: self._add_variant_suite(annotation, predictions, identity, variant, out),
+        ]
+        with ThreadPoolExecutor(max_workers=provider_concurrency(),
+                                thread_name_prefix="acmg-provider") as pool:
+            try:
+                first = [_submit_step(pool, step) for step in before_disease_matching]
+                later = [_submit_step(pool, step) for step in after_disease_matching]
+                for future in first:
+                    future.result().merge_into(resolved)
+                self._add_disease_matching(annotation, identity, resolved)
+                for future in later:
+                    future.result().merge_into(resolved)
+            except BaseException:
+                pool.shutdown(wait=True, cancel_futures=True)
+                raise
+        return resolved
 
+    def _add_variant_suite(self, annotation, predictions, identity, variant, resolved):
+        """dbNSFP, the ClinVar record and, for a missense variant, the PS1/PM5 comparators
+        and the PM1 hotspot search - one step, run in this order."""
         try:
             suite = self._suite()
         except PROVIDER_ERRORS as exc:
@@ -462,7 +544,7 @@ class ProviderEvidenceResolver:
             # population evidence already gathered with it and surfacing to the API as an
             # ExceptionGroup with the cause buried. It is a provider failure like any other.
             resolved.failures.append({"provider": "Ensembl", "error": str(exc)})
-            return resolved
+            return
         transcript = annotation.get("transcript") if annotation else None
         dbnsfp = resolved.absorb(DbnsfpProvider.name, suite.predictions(variant, transcript))
         resolved.note(DbnsfpProvider.name, records=dbnsfp.records, error=dbnsfp.error,
@@ -487,7 +569,7 @@ class ProviderEvidenceResolver:
                           use_restriction="NOT_PP5_BP6")
 
         if annotation is None or "missense_variant" not in (annotation.get("consequences") or []):
-            return resolved
+            return
         # PS1/PM5/PM1 all compare protein-level changes, so they are only
         # meaningful for a missense annotation.
         splice_score = splice_score_for(predictions, annotation.get("transcript"))
@@ -523,7 +605,6 @@ class ProviderEvidenceResolver:
                           min_pathogenic=policy.get("min_pathogenic"),
                           max_benign=policy.get("max_benign"),
                           use_restriction="PM1_HOTSPOT_ROUTE_ONLY")
-        return resolved
 
     def _add_lof_mechanism(self, annotation, variant, resolved):
         """PVS1's G01 gate, from ClinGen dosage rather than a per-gene review.
@@ -588,9 +669,10 @@ class ProviderEvidenceResolver:
         gene = annotation.get("gene")
         if not gene:
             return
-        if self._cspec_applicability is None:
-            self._cspec_applicability = CSpecApplicabilityProvider(
-                self._cspec_applicability_path)
+        with self._lazy_lock:
+            if self._cspec_applicability is None:
+                self._cspec_applicability = CSpecApplicabilityProvider(
+                    self._cspec_applicability_path)
         try:
             records = self._cspec_applicability.get_mechanism(variant, gene)
         except (OSError, ValueError) as exc:
@@ -640,9 +722,10 @@ class ProviderEvidenceResolver:
                       use_restriction="CANDIDATE_CONDITION_SUGGESTION_ONLY")
 
     def _mondo_provider(self) -> MondoMappingProvider:
-        if self._mondo is None:
-            self._mondo = MondoMappingProvider(self._external)
-        return self._mondo
+        with self._lazy_lock:
+            if self._mondo is None:
+                self._mondo = MondoMappingProvider(self._external)
+            return self._mondo
 
     def normalize_condition(self, condition):
         """The case's condition resolved to MONDO, or None when it is already one or cannot be.
@@ -709,14 +792,16 @@ class ProviderEvidenceResolver:
                       use_restriction="DISEASE_MATCH_ONLY")
 
     def _clingen_gene_validity_provider(self) -> ClinGenGeneValidityProvider:
-        if self._clingen_gene_validity is None:
-            self._clingen_gene_validity = ClinGenGeneValidityProvider(self._external)
-        return self._clingen_gene_validity
+        with self._lazy_lock:
+            if self._clingen_gene_validity is None:
+                self._clingen_gene_validity = ClinGenGeneValidityProvider(self._external)
+            return self._clingen_gene_validity
 
     def _gnomad_constraint_provider(self) -> GnomadConstraintProvider:
-        if self._gnomad_constraint is None:
-            self._gnomad_constraint = GnomadConstraintProvider(self._external)
-        return self._gnomad_constraint
+        with self._lazy_lock:
+            if self._gnomad_constraint is None:
+                self._gnomad_constraint = GnomadConstraintProvider(self._external)
+            return self._gnomad_constraint
 
     def _add_gene_disease_draft(self, annotation, variant, identity, resolved):
         """PP2/BP1/PVS1's gene-disease mechanism, as a statistical suggestion.
@@ -874,9 +959,10 @@ class ProviderEvidenceResolver:
         resolved.records.append({**record, **upstream})
 
     def _mane_provider(self) -> ManeTranscriptProvider:
-        if self._mane is None:
-            self._mane = ManeTranscriptProvider.from_directory(self._external)
-        return self._mane
+        with self._lazy_lock:
+            if self._mane is None:
+                self._mane = ManeTranscriptProvider.from_directory(self._external)
+            return self._mane
 
     def _add_pvs1_transcript_gates(self, annotation, variant, resolved):
         """PVS1's NF01/NF02/NF03/NF04/NF06/NF07 - MANE Select relevance, NMD

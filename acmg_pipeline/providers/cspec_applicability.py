@@ -68,6 +68,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from pathlib import Path
 
 METHOD = "clingen_cspec_pvs1_applicability"
@@ -96,6 +97,7 @@ class CSpecApplicabilityProvider:
     def __init__(self, path):
         self.path = Path(path)
         self._document = None
+        self._load_lock = threading.Lock()
 
     def _load(self) -> dict:
         """The snapshot, read once per provider instance.
@@ -104,16 +106,17 @@ class CSpecApplicabilityProvider:
         answering nothing here is indistinguishable from a gene the registry does not cover,
         and PVS1 would report a missing mechanism for every variant in the run.
         """
-        if self._document is None:
-            document = json.loads(self.path.read_text(encoding="utf-8-sig"))
-            missing = [key for key in _REQUIRED_KEYS if not document.get(key)]
-            if missing:
-                raise ValueError(
-                    f"CSpec applicability snapshot is missing {', '.join(missing)}")
-            if not isinstance(document["entries"], dict):
-                raise ValueError("CSpec applicability snapshot's entries must be an object")
-            self._document = document
-        return self._document
+        with self._load_lock:
+            if self._document is None:
+                document = json.loads(self.path.read_text(encoding="utf-8-sig"))
+                missing = [key for key in _REQUIRED_KEYS if not document.get(key)]
+                if missing:
+                    raise ValueError(
+                        f"CSpec applicability snapshot is missing {', '.join(missing)}")
+                if not isinstance(document["entries"], dict):
+                    raise ValueError("CSpec applicability snapshot's entries must be an object")
+                self._document = document
+            return self._document
 
     def get_mechanism(self, variant, gene):
         """Every gene-disease pair this gene's specification settles a PVS1, PP2 or BP1

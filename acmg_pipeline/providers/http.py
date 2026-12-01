@@ -5,8 +5,10 @@ import hashlib
 import json
 from datetime import datetime, timezone
 from pathlib import Path
+import threading
 import time
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from acmg_pipeline.atomic_write import write_text_atomically
@@ -22,7 +24,40 @@ def canonical_json(value, *, allow_nan=False):
                       allow_nan=allow_nan)
 
 
+class _HostGate:
+    """When the last request to one host was sent, and the lock that orders the next ones."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.last_sent = float("-inf")
+
+
+# Process-wide, so concurrent clients (provider steps in a thread pool, concurrent jobs) keep
+# their spacing to a host between them rather than each keeping its own.
+_host_gates: dict[str, _HostGate] = {}
+_host_gates_lock = threading.Lock()
+
+
+def _gate(host: str) -> _HostGate:
+    with _host_gates_lock:
+        gate = _host_gates.get(host)
+        if gate is None:
+            gate = _host_gates[host] = _HostGate()
+        return gate
+
+
 class CachedHttpClient:
+    """Fetches through a content-checked replay cache; safe to share between threads.
+
+    [Rate limiting]
+      Requests to one host are started at least `delay` seconds apart (0.4 s by default,
+      inside NCBI's three requests a second), counted across every client in the process.
+      Requests to different hosts do not wait for each other, and a cache hit never waits.
+      A retry also backs off, delay * 2**attempt, before taking its turn. (Every attempt used
+      to sleep delay * 2**attempt first, the first one included, whatever the host - fine one
+      request at a time, but no spacing at all between threads.)
+    """
+
     def __init__(self, cache_dir, *, offline=False, timeout=20, attempts=3, delay=0.4,
                  opener=urlopen, sleeper=time.sleep):
         if not 1 <= attempts <= 5 or timeout <= 0 or delay < 0:
@@ -35,7 +70,21 @@ class CachedHttpClient:
         self.opener = opener
         self.sleeper = sleeper
         self.used = {}
+        self._used_lock = threading.Lock()
         self.network_used = False
+
+    def _record_use(self, key, entry):
+        with self._used_lock:
+            self.used[key] = entry
+
+    def _wait_turn(self, url):
+        """Block until a request to `url`'s host may be sent, then claim the slot."""
+        gate = _gate(urlsplit(url).netloc)
+        with gate.lock:
+            wait = gate.last_sent + self.delay - time.monotonic()
+            if wait > 0:
+                self.sleeper(wait)
+            gate.last_sent = time.monotonic()
 
     def fetch(self, url, *, data=None, response_format="json", dataset_version=None,
               allow_application_errors=False):
@@ -58,7 +107,8 @@ class CachedHttpClient:
             digest = hashlib.sha256(canonical_json(body).encode()).hexdigest()
             if document.get("request") != request_key or digest != document.get("body_sha256"):
                 raise FetchError("CACHE_INTEGRITY_FAILURE")
-            self.used[key] = {"path": str(path), "sha256": digest, "retrieved_at": document["retrieved_at"]}
+            self._record_use(key, {"path": str(path), "sha256": digest,
+                                   "retrieved_at": document["retrieved_at"]})
             return document
         if self.offline:
             raise FetchError(f"OFFLINE_CACHE_MISS:{key}")
@@ -66,7 +116,9 @@ class CachedHttpClient:
         request = Request(url, data=payload, headers={"Accept": "application/json" if response_format == "json" else "text/plain",
                           "Content-Type": "application/json", "User-Agent": "BH26-ACMG/0.1"})
         for attempt in range(self.attempts):
-            self.sleeper(self.delay * (2 ** attempt))
+            if attempt:
+                self.sleeper(self.delay * (2 ** attempt))
+            self._wait_turn(url)
             try:
                 with self.opener(request, timeout=self.timeout) as response:
                     payload_bytes = response.read()
@@ -94,6 +146,6 @@ class CachedHttpClient:
         # Concurrent API jobs (and other processes on the same volume) share this directory,
         # so the entry is written aside and renamed: a reader never sees half a file.
         write_text_atomically(path, canonical_json(document) + "\n")
-        self.used[key] = {"path": str(path), "sha256": document["body_sha256"],
-                          "retrieved_at": document["retrieved_at"]}
+        self._record_use(key, {"path": str(path), "sha256": document["body_sha256"],
+                               "retrieved_at": document["retrieved_at"]})
         return document

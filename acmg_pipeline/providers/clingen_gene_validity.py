@@ -14,6 +14,7 @@ import csv
 import hashlib
 import io
 import re
+import threading
 
 DOWNLOAD_URL = "https://search.clinicalgenome.org/kb/gene-validity/download"
 _FILE_CREATED = re.compile(r"FILE CREATED:\s*([0-9]{4}-[0-9]{2}-[0-9]{2})")
@@ -28,10 +29,16 @@ class ClinGenGeneValidityProvider:
         self.client = client
         self._rows = None
         self._source_version = None
+        # One resolver's provider steps run in threads, and two of them (the gene-disease
+        # associations and the draft) share this instance.
+        self._load_lock = threading.Lock()
 
     def _load(self):
-        if self._rows is not None:
-            return
+        with self._load_lock:
+            if self._rows is None:
+                self._load_snapshot()
+
+    def _load_snapshot(self):
         response = self.client.fetch(DOWNLOAD_URL, response_format="text")
         body = response["body"]
         if not isinstance(body, str) or not body.strip():
@@ -47,10 +54,12 @@ class ClinGenGeneValidityProvider:
         if header_index is None:
             raise ValueError("ClinGen Gene-Disease Validity CSV has no GENE SYMBOL header row")
         reader = csv.DictReader(io.StringIO("\n".join(lines[header_index:])))
-        self._rows = list(reader)
+        rows = list(reader)
         self._source_version = created.group(1)
         self._retrieved_at = response["retrieved_at"]
         self._digest = hashlib.sha256(body.encode()).hexdigest()
+        # Last: _rows being set is what says the snapshot is loaded.
+        self._rows = rows
 
     def get_validity(self, gene: str) -> list[dict]:
         """All curated (gene, disease) validity rows for `gene`, or [] if none."""
