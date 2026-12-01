@@ -1,6 +1,6 @@
-from acmg_pipeline.constants import CriterionStatus
 """Explicit calibration intervals, never vote counts or cross-predictor thresholds."""
 
+from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.criteria.common import annotation_context, get_evidence, result
 from acmg_pipeline.services.population import number
 

@@ -1,7 +1,7 @@
 """
 demo_structured_input_run.py
 
-Demonstrates acmg_pipeline.pipeline.classify_variant_from_structured_input():
+Demonstrates scripts.literature_demo.classify_variant_from_structured_input():
 builds an ApiCaseInput the way a real API caller would - a plain dict with
 "vcf"/"clinical_note" keys, exactly what json.loads(request_body) would
 produce, never a file (ApiCaseInput.from_json_file() is a demo-fixture
@@ -44,6 +44,7 @@ from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
 from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.llm_cache import DiskBackedLLMCache
 import acmg_pipeline.pipeline as pl
+from scripts.literature_demo import classify_variant_from_structured_input
 
 _VCF_HEADER = """##fileformat=VCFv4.2
 ##INFO=<ID=GENE,Number=1,Type=String,Description="Gene symbol">
@@ -97,7 +98,7 @@ async def main() -> None:
             pl.show(f"[demo] ApiCaseInput built from a dict (not a file): "
                     f"vcf={len(case_input.vcf)} chars, clinical_note={len(case_input.clinical_note)} chars")
 
-            await pl.classify_variant_from_structured_input(
+            await classify_variant_from_structured_input(
                 case_input, mcp, erepo_client, full_text_cache=full_text_cache, llm_cache=llm_cache,
             )
 

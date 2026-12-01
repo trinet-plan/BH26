@@ -1,4 +1,3 @@
-from acmg_pipeline.constants import CriterionStatus
 """Map internal workflow results to validated GA4GH VA-Spec Evidence Lines."""
 
 import hashlib
@@ -13,6 +12,7 @@ from ga4gh.va_spec.acmg_2015 import VariantPathogenicityEvidenceLine
 from jsonschema import Draft202012Validator, FormatChecker
 
 from acmg_pipeline.automated_core.models import CRITERIA
+from acmg_pipeline.constants import CriterionStatus
 
 
 SYSTEM = "ACMG Guidelines, 2015"

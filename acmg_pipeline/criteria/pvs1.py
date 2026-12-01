@@ -1,4 +1,3 @@
-from acmg_pipeline.constants import CriterionStatus
 """ClinGen general PVS1 decision tree for sequence variants.
 
 Evidence acquisition is intentionally separate. This evaluator consumes versioned, reviewed
@@ -10,6 +9,7 @@ from copy import deepcopy
 
 from acmg_pipeline.automated_core.interface import criterion_input
 from acmg_pipeline.automated_core.models import Variant
+from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.criteria.common import (
     annotation_context, condition_scope, normalize_inheritance, ontology_related,
     resolved_condition, result as _base_result, reviewed_or_automated,

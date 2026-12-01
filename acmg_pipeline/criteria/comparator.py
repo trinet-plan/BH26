@@ -1,7 +1,7 @@
-from acmg_pipeline.constants import CriterionStatus
 """Same-residue comparison requires independent, reviewed pathogenic evidence."""
 
 from acmg_pipeline.automated_core.models import Variant
+from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.criteria.common import (
     CATEGORY_PROVIDERS, NOT_APPLICABLE, annotation_context, failure_detail, get_evidence,
     result, retrieval_failures,

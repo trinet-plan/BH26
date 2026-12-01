@@ -1,5 +1,5 @@
 """
-ps4_judgment.py
+ps4.py
 PS4 (case-control / cohort prevalence) judgment logic (prompt design +
 structured output + human-curator hints), modeled directly on
 ps3_bs3_judgment.py but for a completely different extraction target:
@@ -41,7 +41,7 @@ case-control/cohort counts instead of functional-assay results.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 

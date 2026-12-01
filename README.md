@@ -27,7 +27,7 @@ acmg_pipeline/            判定パイプライン本体
   vcf_record.py             criterion共通入力のVariantRecord
   clinical_note.py          criterion共通入力のClinicalNoteExtraction
   inputs.py                 共通入力から遺伝子・HGVS等を読む補助関数
-  pipeline.py                PubMed MCP + LLMを繋ぐメイン実行スクリプト
+  pipeline.py                PubMed MCP + LLMを繋ぐ統合パイプライン
   criteria/                  基準ごとの判定ロジック(PS3/BS3, PS4, PP1/BS4)
 
 acmg/                     移植した自動判定器(16基準)
@@ -41,6 +41,7 @@ va_spec_output/           パイプライン実行結果(VA-Spec JSON)
 logs/                      実行ログ(git管理対象外)
 ref_impl/                  参考実装アーカイブ
 
+scripts/                   ライブラリから外したデモ実行用コード(literature_demo.py)
 test_*.py                  スタンドアロンのテストスクリプト(pytest不要)
 demo_ps3_bs3_judgment.py   LLM API接続なしのエンドツーエンドデモ
 mcp_sample_multi.py        TogoMCP + PubMed MCP 接続サンプル
@@ -52,7 +53,7 @@ mcp_sample_multi.py        TogoMCP + PubMed MCP 接続サンプル
 
 - Python 3.10+ 推奨(開発環境は Python 3.14.5)
 - vLLMサーバー、およびPubMed MCPサーバーへのネットワーク到達性
-  (`python -m acmg_pipeline.pipeline` / `mcp_sample_multi.py` の実行時のみ必要)
+  (`python -m scripts.literature_demo` / `mcp_sample_multi.py` の実行時のみ必要)
 
 ### 1. リポジトリを取得
 
@@ -138,11 +139,11 @@ python3 mcp_sample_multi.py
 # (MYH7・PTEN等)を対象に、PubMed MCPから論文全文取得 → LLM判定 →
 # ACMG/AMP分類までを一気通貫で実行。
 # 結果は logs/ps3bs3_run_YYYYmmdd_HHMMSS.log と va_spec_output/ 以下のJSONに出力。
-python3 -m acmg_pipeline.pipeline
+python3 -m scripts.literature_demo
 ```
 
 CLI引数は用意されていません。対象の遺伝子/変異を変えたい場合は
-`acmg_pipeline/pipeline.py` の `main()` 内 `test_cases`(505行目付近)を
+`scripts/literature_demo.py` の `main()` 内 `test_cases` を
 直接編集してください。
 
 ## 自動判定CLIの実行手順(demo-data)

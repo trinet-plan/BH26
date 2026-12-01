@@ -32,6 +32,9 @@ from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from typing import Optional
 
+from acmg_pipeline import pipeline
+from acmg_pipeline.llm_client import get_client
+
 EXTRACTION_SYSTEM_PROMPT = """\
 You are a clinical genetics literature-review assistant helping a human
 curator identify what disease/condition a specific genetic variant is
@@ -74,8 +77,9 @@ class LiteratureConditionResult:
 
 
 async def _judge_paper_for_condition(pipeline, gene: str, hgvsc: str, text: str, pmid: str) -> dict:
-    response = pipeline.client.chat.completions.create(
-        model=pipeline.MODEL,
+    client, model = get_client()
+    response = client.chat.completions.create(
+        model=model,
         messages=[
             {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
             {"role": "user", "content": (
@@ -117,8 +121,6 @@ async def search_condition_from_literature(
     """
     if not gene or not hgvsc:
         return LiteratureConditionResult(found=False, reason="no_gene_or_hgvsc_available")
-
-    from acmg_pipeline import pipeline
 
     async with AsyncExitStack() as stack:
         mcp = await pipeline.connect_pubmed(stack)

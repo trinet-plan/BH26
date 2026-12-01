@@ -1,5 +1,5 @@
 """
-segregation_judgment.py
+segregation.py
 PP1/BS4 (family segregation) judgment logic (prompt design + structured
 output + human-curator hints), modeled on ps3_bs3_judgment.py but for a
 third extraction target: per-family pedigree genotype/phenotype counts,
@@ -39,7 +39,7 @@ instead of functional-assay results (PS3/BS3) or case-control counts (PS4).
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 

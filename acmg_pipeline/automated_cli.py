@@ -12,48 +12,14 @@ from acmg_pipeline.automated_core.reference import FastaReference
 from acmg_pipeline.automated_core.models import CRITERIA, Variant
 from acmg_pipeline.gene_disease import build_assessment_document, build_draft_document
 from acmg_pipeline.automated_output import run_internal
-from acmg_pipeline.criteria.pvs1 import CANONICAL_SPLICE
-from acmg_pipeline.providers.clingen_dosage import METHOD as DOSAGE_METHOD, ClinGenDosageProvider
-from acmg_pipeline.providers.gene2phenotype import (
-    METHOD as G2P_METHOD, Gene2PhenotypeProvider,
-)
-from acmg_pipeline.providers.clingen_gene_validity import ClinGenGeneValidityProvider
-from acmg_pipeline.providers.clingen_lumping import (
-    METHOD as LUMPING_METHOD, ClinGenLumpingProvider,
-)
-from acmg_pipeline.providers.mondo import METHOD as MONDO_METHOD, MondoMappingProvider
-from acmg_pipeline.providers.splice_default import (
-    METHOD as SPLICE_DEFAULT_METHOD, SpliceDefaultProvider,
-)
-from acmg_pipeline.providers.mondo_hierarchy import (
-    METHOD as MONDO_TREE_METHOD, MondoHierarchyProvider,
-)
-from acmg_pipeline.providers.clinvar import (
-    VCV, ClinVarComparatorProvider, ClinVarHotspotProvider, ClinVarProvider,
-)
-from acmg_pipeline.providers.ensembl import EnsemblIdentityProvider
 from acmg_pipeline.providers.gnomad import GnomadProvider
-from acmg_pipeline.providers.mane import METHOD as MANE_METHOD, ManeTranscriptProvider
-from acmg_pipeline.providers.initiation import (
-    METHOD as INITIATION_METHOD, START_LOST, InitiationProvider,
-)
-from acmg_pipeline.providers.upstream_pathogenic import (
-    METHOD as UPSTREAM_METHOD, UpstreamPathogenicProvider,
-)
-from acmg_pipeline.providers.protein_region import (
-    METHOD as REGION_METHOD, ProteinRegionProvider,
-)
 from acmg_pipeline.providers.population_registry import (
     DEFAULT_POPULATION_SOURCES,
 )
-from acmg_pipeline.providers.nmd import (
-    METHOD as NMD_METHOD, RULE_SOURCE as NMD_RULE_SOURCE, TRUNCATING as NMD_TRUNCATING,
-    NmdPredictionProvider,
-)
 from acmg_pipeline.providers.http import CachedHttpClient
-from acmg_pipeline.providers.togovar import API_VERSION as TOGOVAR_API_VERSION, TogoVarProvider
+from acmg_pipeline.providers.togovar import API_VERSION as TOGOVAR_API_VERSION
 from acmg_pipeline.services.resolve import (
-    ProviderEvidenceResolver, VariantProviderSuite, merge_manifests, splice_score_for,
+    ProviderEvidenceResolver, merge_manifests,
 )
 
 

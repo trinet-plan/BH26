@@ -1,7 +1,7 @@
 """
-va_spec_export.py
-Converts this project's judgment output - PS3/BS3 (ps3_bs3_judgment.py),
-PS4 (ps4_judgment.py), or PP1/BS4 (segregation_judgment.py) - into a GA4GH
+export.py
+Converts this project's judgment output - PS3/BS3 (criteria/ps3_bs3.py),
+PS4 (criteria/ps4.py), or PP1/BS4 (criteria/segregation.py) - into a GA4GH
 VA-Spec EvidenceLine (as a plain dict, ready for json.dump()).
 
 [v2, 2026-09-15: now built on the real ga4gh.va_spec Pydantic library]
@@ -95,7 +95,6 @@ from typing import Any, Optional
 
 from jsonschema import Draft202012Validator, FormatChecker
 
-from acmg_pipeline.criteria.common import DEFAULT_STRENGTH
 from acmg_pipeline.automated_va_spec import (
     OUTCOME_PATTERN, details_as_extensions, extensions_last, output_schema, stable_urn,
 )
@@ -856,7 +855,7 @@ def build_stub_evidence_line(code: str, variant: VariantRecord) -> dict:
     (both build f"evline:{gene}_{safe_hgvsc}_{code}"), silently shadowing
     real evidence with a placeholder if a caller ever included both. The
     caller is responsible for only invoking this for codes it has no real
-    AggregatedJudgment for - see acmg_pipeline.pipeline.classify_variant_
+    AggregatedJudgment for - see scripts/literature_demo.py's classify_variant_
     from_structured_input() once it's wired to call this function.
     """
     if code in IMPLEMENTED_CODES:

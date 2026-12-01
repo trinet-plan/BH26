@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 from dataclasses import asdict
 from pathlib import Path
@@ -36,37 +35,11 @@ from openai import OpenAI
 
 from acmg_pipeline.api_input import ApiCaseInput
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
-
-
-# parents[1]: this file lives at <repo root>/acmg_pipeline/clinical_extraction.py,
-# so one parent up is <repo root> (where .env lives). The pp4_pp1_bs4 branch had
-# parents[3] here, which only resolves correctly under a different, deeper
-# checkout layout than this repo's own - fixed when pulling this file into main
-# (2026-09-17).
-ROOT_DIR = Path(__file__).resolve().parents[1]
-
-
-def _load_env_file(path: Path = ROOT_DIR / ".env") -> None:
-    if not path.exists():
-        return
-
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        os.environ.setdefault(key.strip(), value.strip())
-
-
-_load_env_file()
-
-from acmg_pipeline.llm_client import make_client as _make_llm_client
-
 # See acmg_pipeline.llm_client's own docstring: LLM_PROVIDER in .env picks
 # the backend (default this project's self-hosted vLLM server; "claude"
 # switches to Claude via its OpenAI-compatible endpoint) for every module,
 # this one included.
-_, VLLM_MODEL = _make_llm_client()
+from acmg_pipeline.llm_client import get_client
 
 
 SYSTEM_PROMPT = """\
@@ -202,10 +175,6 @@ Boolean semantics:
 """
 
 
-def make_client() -> OpenAI:
-    return _make_llm_client()[0]
-
-
 def _extract_json_object(text: str) -> dict[str, Any]:
     text = (text or "").strip()
     if not text:
@@ -289,14 +258,20 @@ def extract_clinical_note(
     *,
     target_variant_label: Optional[str] = None,
     client: Optional[OpenAI] = None,
-    model: str = VLLM_MODEL,
+    model: Optional[str] = None,
 ) -> ClinicalNoteExtraction:
-    """Extract one clinical note into the shared ClinicalNoteExtraction model."""
+    """Extract one clinical note into the shared ClinicalNoteExtraction model.
+
+    `client` and `model` default to the shared ones from llm_client.get_client().
+    """
     if not clinical_note.strip():
         return ClinicalNoteExtraction()
 
-    llm_client = client or make_client()
-    response = llm_client.chat.completions.create(
+    if client is None or model is None:
+        default_client, default_model = get_client()
+        client = client or default_client
+        model = default_model if model is None else model
+    response = client.chat.completions.create(
         model=model,
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -326,7 +301,7 @@ def extract_api_case(
     *,
     target_variant_label: Optional[str] = None,
     client: Optional[OpenAI] = None,
-    model: str = VLLM_MODEL,
+    model: Optional[str] = None,
 ) -> ClinicalNoteExtraction:
     """Extract the clinical_note field from one ApiCaseInput fixture."""
     return extract_clinical_note(

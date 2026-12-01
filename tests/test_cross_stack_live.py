@@ -91,7 +91,7 @@ def test_live_document_is_valid_va_spec(live_lines):
 
 def test_live_ps3_is_never_scored_as_a_mismatch_against_erepo(live_lines, capsys):
     """ERepo has PS3 = met for MYH7 c.1594T>C; reserved is fine, wrong is not."""
-    from acmg_pipeline.pipeline import score_direction
+    from scripts.literature_demo import score_direction
     from acmg_pipeline.criteria.ps3_bs3 import OverallDirection
 
     ps3 = live_lines["PS3"]

@@ -91,10 +91,12 @@ per the user's explicit direction (2026-09-17): "pipelineと繋げて。テス�
 
 from __future__ import annotations
 
+from dataclasses import replace as _replace
 from typing import Optional
 
+from acmg_pipeline import hpo_mondo_extraction
 from acmg_pipeline.classification import CriterionEvidence, Strength
-from acmg_pipeline.clinical_note import ClinicalNoteExtraction
+from acmg_pipeline.clinical_note import ClinicalNoteExtraction, Relative
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.criteria.pp1_pp4_strength_table import combined_pp1_pp4_strength
 from acmg_pipeline.criteria.pp4_pp1_bs4 import (
@@ -144,6 +146,7 @@ async def _build_reference_from_literature(
       criterion (when it should have been suppressed as redundant with
       PP4) or correctly NOT_MET.
     """
+    # Local: pp4_literature_search imports acmg_pipeline.pipeline, which imports this module.
     from acmg_pipeline import pp4_literature_search
 
     result = await pp4_literature_search.search_diagnostic_yield(
@@ -387,11 +390,9 @@ async def evaluate(
     TogoMCP + LLM round trip) and the literature search only run once
     clinical_note.diagnosis is non-empty - with nothing to search for,
     PP4 is already decided (not evaluable), so spending real network/LLM
-    cost first would be wasted. Both imports are local (not top-level)
-    because hpo_mondo_extraction and pp4_literature_search each require
-    VLLM_BASE_URL/VLLM_API_KEY at import time (same reason clinical_note.py
-    lazily imports clinical_extraction.py instead of importing it at
-    module load).
+    cost first would be wasted. pp4_literature_search and
+    pp1_segregation_search are imported locally (not top-level) because
+    both import acmg_pipeline.pipeline, which imports this module.
     """
     from acmg_pipeline.inputs import variant_identity
 
@@ -433,7 +434,6 @@ async def evaluate(
             testing_method="unspecified", source_citation="",
         )
 
-    from acmg_pipeline import hpo_mondo_extraction
     clinical_note = await hpo_mondo_extraction.normalize_hpo(clinical_note)
 
     # PP1/BS4 need clinical_note.family.relatives, which (like PP4's
@@ -444,10 +444,8 @@ async def evaluate(
     # the caller has no pedigree data of its own to supply.
     ar_case_mode = None
     if not clinical_note.family.relatives:
-        from dataclasses import replace as _replace
-
+        # Local: pp1_segregation_search imports acmg_pipeline.pipeline, which imports this module.
         from acmg_pipeline import pp1_segregation_search
-        from acmg_pipeline.clinical_note import Relative
 
         segregation = await pp1_segregation_search.search_family_segregation(
             gene, hgvsc, hgvsp=hgvsp if hgvsp != "N/A" else None,

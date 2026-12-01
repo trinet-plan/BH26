@@ -1,9 +1,9 @@
-from dataclasses import replace
-
-from acmg_pipeline.constants import CriterionStatus
 """Protein length / repeat / critical-region assessments with explicit missingness."""
 
+from dataclasses import replace
+
 from acmg_pipeline.automated_core.models import Variant
+from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.criteria.common import (
     NOT_APPLICABLE, annotation_context, curated_context, require_boolean_fields, result,
 )

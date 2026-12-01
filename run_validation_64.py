@@ -6,7 +6,7 @@ literature-judgment pipeline across every (variant, criterion) pair in
 test_data/full_criteria_ground_truth.py whose criterion is in
 acmg_pipeline.classification.IMPLEMENTED_CODES. Ground truth is never
 shown to the LLM; it is only used afterward to score the result (see
-score_direction() in pipeline.py) - that is what "validation mode" means
+score_direction() in scripts/literature_demo.py) - that is what "validation mode" means
 here, matching gate.py's own GateMode.VALIDATION docstring ("hides the
 ground truth, forces the downstream pipeline to run regardless").
 
@@ -61,6 +61,7 @@ from acmg_pipeline.llm_cache import DiskBackedLLMCache
 from test_data.full_criteria_ground_truth import GROUND_TRUTH, GroundTruthEntry
 
 import acmg_pipeline.pipeline as pl
+from scripts.literature_demo import parse_ground_truth, score_direction
 
 
 def _variant_criterion_pairs() -> dict[tuple[str, str], list[GroundTruthEntry]]:
@@ -147,8 +148,8 @@ async def main() -> None:
                     llm_cache=llm_cache,
                 )
                 direction = aggregated.aggregated_direction
-                _, gt_is_met = pl.parse_ground_truth(ground_truth_str)
-                bucket = pl.score_direction(direction, e.criterion, gt_is_met)
+                _, gt_is_met = parse_ground_truth(ground_truth_str)
+                bucket = score_direction(direction, e.criterion, gt_is_met)
                 tally[bucket] += 1
                 if bucket == "mismatch":
                     mismatches.append(

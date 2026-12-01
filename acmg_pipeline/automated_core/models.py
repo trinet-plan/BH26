@@ -1,4 +1,3 @@
-from acmg_pipeline.constants import CriterionStatus
 """Small explicit domain contracts; source labels never become rule decisions."""
 
 from dataclasses import asdict, dataclass, field

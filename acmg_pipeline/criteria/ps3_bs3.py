@@ -1,5 +1,5 @@
 """
-ps3_bs3_judgment.py
+ps3_bs3.py
 PS3 / BS3 judgment logic (prompt design + structured output + human-curator hints)
 
 [Role in the pipeline]
@@ -43,7 +43,6 @@ PS3 / BS3 judgment logic (prompt design + structured output + human-curator hint
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass, field
 from enum import Enum

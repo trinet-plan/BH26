@@ -43,6 +43,7 @@ import json
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -170,3 +171,13 @@ def make_client() -> tuple[OpenAI, str]:
         )
     model = os.environ.get("VLLM_MODEL", DEFAULT_VLLM_MODEL)
     return OpenAI(base_url=base_url, api_key=api_key, http_client=_http_client()), model
+
+
+@cache
+def get_client() -> tuple[OpenAI, str]:
+    """The (client, model) every module shares, made by make_client() on first use.
+
+    Nothing is built at import, so importing the pipeline needs no LLM settings; a missing
+    setting raises here, at the first LLM call.
+    """
+    return make_client()

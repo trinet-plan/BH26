@@ -154,7 +154,7 @@ class ClinicalNoteExtraction:
     family: Family = field(default_factory=Family)
     de_novo: DeNovo = field(default_factory=DeNovo)
     # 自由文の診断名(例: "hypertrophic cardiomyopathy")。VA-Spec Statementの
-    # objectCondition(対象疾患)に使う - see z_tmp_va_spec_statement_decisions.md。
+    # objectCondition(対象疾患)に使う - see va_spec_statement.py。
     # 表示・文献検索には自由文を、疾患特異的な自動判定にはMONDO IDを使う。
     # 疾患情報はVariantRecord.infoに書き戻さない。
     diagnosis: Optional[str] = None
@@ -207,12 +207,9 @@ def extract_clinical_note(text: str) -> ClinicalNoteExtraction:
     ``clinical_note`` field. Delegates to acmg_pipeline.clinical_extraction's
     real LLM-based extractor (pulled into main 2026-09-17, from the
     clinical-note workstream's pp4_pp1_bs4 branch) - imported lazily, inside
-    this function, rather than at module level: clinical_extraction.py raises
-    RuntimeError at import time if VLLM_BASE_URL/VLLM_API_KEY aren't
-    configured, and this module (clinical_note.py) is imported broadly enough
-    (by segregation.py, pipeline.py, every criterion module, ...) that forcing
-    that requirement onto every one of those imports would be a real
-    regression for any caller that never actually needs to extract a note.
+    this function, rather than at module level: clinical_extraction.py
+    imports ClinicalNoteExtraction from this module, so a top-level import
+    here would be an import cycle.
     """
     if not isinstance(text, str):
         raise TypeError("clinical_note must be a string")

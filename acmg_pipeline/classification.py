@@ -39,7 +39,6 @@ strength for met calls) into a single final ACMG/AMP variant classification.
 """
 
 from __future__ import annotations
-from acmg_pipeline.constants import CriterionStatus
 
 from dataclasses import dataclass, field
 from enum import Enum

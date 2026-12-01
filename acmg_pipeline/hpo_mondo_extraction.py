@@ -59,38 +59,13 @@ except ImportError:
     from mcp.client.streamable_http import streamablehttp_client as streamable_http_client
 
 from acmg_pipeline.clinical_note import ClinicalFeature, ClinicalNoteExtraction
+# Importing llm_client also loads .env, so the URLs below can come from it. See its own
+# docstring: LLM_PROVIDER in .env picks the backend for every module, this one included.
+from acmg_pipeline.llm_client import get_client
 
-
-# parents[1]: this file lives at <repo root>/acmg_pipeline/hpo_mondo_extraction.py,
-# so one parent up is <repo root> (where .env lives) - same fix as
-# clinical_extraction.py's ROOT_DIR (2026-09-17), for the same reason: the
-# pp4_pp1_bs4 branch's parents[3] only resolves correctly under a
-# different, deeper checkout layout than this repo's own.
-ROOT_DIR = Path(__file__).resolve().parents[1]
-
-
-def _load_env_file(path: Path = ROOT_DIR / ".env") -> None:
-    if not path.exists():
-        return
-
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        os.environ.setdefault(key.strip(), value.strip())
-
-
-_load_env_file()
 
 TOGOMCP_URL = os.environ.get("TOGOMCP_URL", "https://togomcp.rdfportal.org/mcp")
 OLS4_MCP_URL = os.environ.get("OLS4_MCP_URL", "https://www.ebi.ac.uk/ols4/api/mcp")
-
-from acmg_pipeline.llm_client import make_client as _make_llm_client
-
-# See acmg_pipeline.llm_client's own docstring: LLM_PROVIDER in .env picks
-# the backend for every module, this one included.
-client, MODEL = _make_llm_client()
 
 
 def to_openai_tools(mcp_tools: list[Any]) -> list[dict[str, Any]]:
@@ -204,8 +179,9 @@ Find HPO term candidates for this clinical expression:
 {expression}
 """
 
+    client, model = get_client()
     response = client.chat.completions.create(
-        model=MODEL,
+        model=model,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": question},
@@ -262,8 +238,9 @@ HPO candidates returned by TogoMCP:
 {candidate_text}
 """
 
+    client, model = get_client()
     response = client.chat.completions.create(
-        model=MODEL,
+        model=model,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": question},
@@ -415,8 +392,9 @@ MONDO candidates returned by EBI OLS4:
 {candidate_text}
 """
 
+    client, model = get_client()
     response = client.chat.completions.create(
-        model=MODEL,
+        model=model,
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": question},

@@ -1,5 +1,5 @@
 """
-ps3_bs3_ps4_gate.py
+gate.py
 Entry gate for the PS3 / BS3 / PS4 pipeline
 
 [Precondition] The caller has already completed the PVS1 judgment; only cases

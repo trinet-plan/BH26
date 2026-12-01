@@ -5,7 +5,7 @@ Curator-support literature search for PP4's diagnostic_yield input, per
 the user's explicit direction (2026-09-17): search PubMed (the same MCP
 server acmg_pipeline.pipeline already uses for PS3/BS3/PS4) and let the
 project's own LLM (vLLM gemma-4, same client pipeline.py already
-configures) extract a candidate diagnostic-yield statistic, rather than
+uses) extract a candidate diagnostic-yield statistic, rather than
 requiring a human to have already typed the number into
 config/pp4_reference_records.json before PP4 can produce anything at all.
 
@@ -40,13 +40,9 @@ config/pp4_reference_records.json before PP4 can produce anything at all.
   acmg_pipeline.hpo_mondo_extraction opens its own TogoMCP connection (used
   for HPO/MONDO normalization); this module instead reuses acmg_pipeline.pipeline's
   existing connect_pubmed() / search_candidate_pmids() / fetch_full_text()
-  / extract_json() / client / MODEL - the
-  same building blocks the PS3/BS3/PS4 literature workflow already uses -
-  rather than duplicating a second PubMed client. The import is lazy
-  (inside search_diagnostic_yield(), not at module load) because
-  acmg_pipeline.pipeline requires VLLM_BASE_URL/VLLM_API_KEY at import
-  time, the same reason acmg_pipeline.clinical_note lazily imports
-  clinical_extraction.
+  / extract_json() (and the shared LLM client from llm_client.get_client()) -
+  the same building blocks the PS3/BS3/PS4 literature workflow already uses -
+  rather than duplicating a second PubMed client.
 """
 
 from __future__ import annotations
@@ -54,6 +50,9 @@ from __future__ import annotations
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from typing import Optional
+
+from acmg_pipeline import pipeline
+from acmg_pipeline.llm_client import get_client
 
 EXTRACTION_SYSTEM_PROMPT = """\
 You are a clinical genetics literature-review assistant helping a human
@@ -117,8 +116,9 @@ class LiteratureYieldResult:
 
 
 async def _judge_paper_for_yield(pipeline, gene: str, phenotype_description: str, text: str, pmid: str) -> dict:
-    response = pipeline.client.chat.completions.create(
-        model=pipeline.MODEL,
+    client, model = get_client()
+    response = client.chat.completions.create(
+        model=model,
         messages=[
             {"role": "system", "content": EXTRACTION_SYSTEM_PROMPT},
             {"role": "user", "content": (
@@ -178,8 +178,6 @@ async def search_diagnostic_yield(
     """
     if not phenotype_description.strip():
         return LiteratureYieldResult(found=False, reason="no_phenotype_description_available")
-
-    from acmg_pipeline import pipeline
 
     async with AsyncExitStack() as stack:
         mcp = await pipeline.connect_pubmed(stack)

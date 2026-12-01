@@ -9,7 +9,7 @@ GET /v1/classify_criteria/{job_id} が返す va_spec フィールドの中身(1�
   acmg_pipeline/export.py がEvidenceLine側で先に実施した移行(そのモジュールdocstring
   参照)に倣い、ここでも手組みdictをやめ、`ga4gh.va_spec.acmg_2015.models.
   VariantPathogenicityStatement` を実際に構築して `.model_dump()` する。
-  設計判断の経緯は z_tmp_va_spec_statement_decisions.md 参照:
+  設計判断:
     - `proposition.subjectVariant` は VRS Allele化せず、`iriReference`として
       hgvsc文字列をそのまま使う(subjectVariantの型は
       `MolecularVariation | CategoricalVariant | iriReference` のUnionで、

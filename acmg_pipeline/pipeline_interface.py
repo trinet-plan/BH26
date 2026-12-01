@@ -5,12 +5,10 @@ API層とパイプライン担当者(別の人)との唯一の境界(doc/docker_
 中身の実装(LLM/PubMed MCP呼び出し、ERepoゲート、基準ごとの判定)はここでは行わない。
 
 [現状の中身について]
-実際の判定ロジック(acmg_pipeline/pipeline.py の judge_variant() 等)がまだこの関数に
-接続されていないため、暫定的に全28コードをNOT_EVALUATEDとして返す
-(acmg_pipeline.criteria.stubs.all_stub_evidence() がすでに表現している
-「未評価」をそのまま反映するだけで、判定を捏造しない)。接続する担当者は、
-実装済み5コード(classification.IMPLEMENTED_CODES)について実際のCriterionEvidenceを
-作り、all_stub_evidence() の代わりに classify() へ渡すよう置き換えればよい。
+run_pipeline() は acmg_pipeline/pipeline.py の evaluate_variant_evidence_lines() で
+全28コードのEvidenceLineを作り、classify() で分類する。未実装のコード
+(acmg_pipeline.criteria.stubs.STUB_CODES)はUNKNOWNのスタブとして返す
+(判定を捏造しない)。
 """
 
 from __future__ import annotations
@@ -21,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
 
+from acmg_pipeline import hpo_mondo_extraction
 from acmg_pipeline.classification import CriterionEvidence, Strength, classify
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction, extract_clinical_note, mark_hpo_ids_verified
 from acmg_pipeline.constants import ALL_ACMG_CODES, LITERATURE_CODES, CriterionStatus
@@ -101,17 +100,13 @@ async def run_pipeline(
 
     extraction.condition_id is resolved via EBI OLS4 (real candidates only,
     2026-09-18) - see acmg_pipeline.clinical_extraction._force_condition_id_null()
-    for why extract_clinical_note() alone never sets it. The import is local
-    because hpo_mondo_extraction requires VLLM_BASE_URL/VLLM_API_KEY at
-    import time, the same reason clinical_note.py lazily imports
-    clinical_extraction.py instead of importing it at module load.
+    for why extract_clinical_note() alone never sets it.
 
     `extraction` lets a caller that already holds structured case data (the ExpertBoard app,
     spec I2/I3: no free clinical text) skip the LLM extraction of `clinical_note`. A
     condition_id it supplies is kept as is; otherwise its diagnosis is resolved to MONDO the
     same way as an extracted one.
     """
-    from acmg_pipeline import hpo_mondo_extraction
     if extraction is None:
         extraction = extract_clinical_note(clinical_note)
         extraction = await hpo_mondo_extraction.resolve_diagnosis_mondo(extraction, clinical_note)
@@ -167,7 +162,6 @@ async def run_selected_criteria(
     run_pipeline() does - see that function's own docstring.
     """
     extraction = extract_clinical_note(clinical_note)
-    from acmg_pipeline import hpo_mondo_extraction
     extraction = await hpo_mondo_extraction.resolve_diagnosis_mondo(extraction, clinical_note)
     return await evaluate_selected_criteria(
         variant, extraction, criteria,

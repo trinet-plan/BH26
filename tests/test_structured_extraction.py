@@ -5,7 +5,6 @@ skipped, and a MONDO id the caller already has must not be re-resolved.
 """
 
 import asyncio
-import sys
 import types
 import unittest
 from unittest import mock
@@ -41,8 +40,7 @@ class StructuredExtractionTests(unittest.TestCase):
 
         fake_module = types.SimpleNamespace(resolve_diagnosis_mondo=resolver)
         with (
-            mock.patch.dict(sys.modules, {"acmg_pipeline.hpo_mondo_extraction": fake_module}),
-            mock.patch("acmg_pipeline.hpo_mondo_extraction", fake_module, create=True),
+            mock.patch.object(pipeline_interface, "hpo_mondo_extraction", fake_module),
             mock.patch.object(pipeline_interface, "extract_clinical_note",
                               side_effect=AssertionError("the note must not be extracted")),
             mock.patch.object(pipeline_interface, "evaluate_variant_evidence_lines", fake_lines),

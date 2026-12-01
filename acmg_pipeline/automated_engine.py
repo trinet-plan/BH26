@@ -1,4 +1,3 @@
-from acmg_pipeline.constants import CriterionStatus
 """Independent criteria plus non-scoring conflict annotations."""
 
 from importlib import import_module
@@ -6,6 +5,7 @@ from types import SimpleNamespace
 
 from acmg_pipeline.automated_core.interface import criterion_input, inputs_from_prepared_record
 from acmg_pipeline.automated_core.models import CRITERIA, Variant
+from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.providers.local import LocalPopulationProvider
 from acmg_pipeline.services.evidence import EvidenceService
 from acmg_pipeline.services.population import PopulationService
