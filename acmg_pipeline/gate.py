@@ -77,6 +77,18 @@ def _protein_equivalents(variant_str: str) -> set[str]:
     return eqs
 
 
+def _prompt_equivalents(hgvsp: str, hgvsc: str) -> list[str]:
+    """Notation variants of the protein change that go into every judgment prompt.
+
+    `_protein_equivalents` returns a set, and a set iterates in an order that depends on
+    PYTHONHASHSEED, so the prompt text (and with it the (model, prompt) LLM-cache key and any
+    recorded run) changed from process to process. Sorting makes the prompt reproducible.
+    """
+    if hgvsp and hgvsp != "N/A":
+        return sorted(_protein_equivalents(hgvsp))
+    return [hgvsc]
+
+
 def _nucleotide_equivalents(variant_str: str) -> set[str]:
     """Absorb whitespace variation in c./m. notation (e.g., c.1012G > A)."""
     eqs: set[str] = set()

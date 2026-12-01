@@ -56,7 +56,7 @@ from acmg_pipeline.common import (
     PaperContribution, AggregatedJudgment, FinalResult, CuratorHint,
     MatchStatus, VariantMatchingResult,
 )
-from acmg_pipeline.gate import ERepoClient, _protein_equivalents
+from acmg_pipeline.gate import ERepoClient, _prompt_equivalents, _protein_equivalents
 from acmg_pipeline.export import (
     build_automated_evidence_line,
     build_evidence_line,
@@ -844,7 +844,7 @@ async def search_candidate_pmids(
         if aa_change:
             queries.append(f"{gene} AND {aa_change}")
             one_letter = next(
-                (eq for eq in _protein_equivalents(hgvsp) if re.fullmatch(r"[A-Za-z]\d+[A-Za-z*]", eq)),
+                (eq for eq in sorted(_protein_equivalents(hgvsp)) if re.fullmatch(r"[A-Za-z]\d+[A-Za-z*]", eq)),
                 None,
             )
             if one_letter and one_letter != aa_change:
@@ -972,7 +972,7 @@ async def judge_variant_from_shared_input(
     gene = variant.info.get("GENE", "")
     hgvsc = variant.info.get("HGVSC", "")
     hgvsp = variant.info.get("HGVSP", "N/A")
-    equivalents = list(_protein_equivalents(hgvsp)) if hgvsp and hgvsp != "N/A" else [hgvsc]
+    equivalents = _prompt_equivalents(hgvsp, hgvsc)
 
     disease = clinical_note.diagnosis
     pmids, _pmid_source = await resolve_pmids_for_variant(mcp, erepo_client, gene, hgvsc, hgvsp, disease)
