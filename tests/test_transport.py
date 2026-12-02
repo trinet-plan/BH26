@@ -6,8 +6,6 @@ import unittest
 from unittest.mock import patch
 
 from acmg_pipeline.providers.http import CachedHttpClient, FetchError
-from acmg_pipeline.providers.vep import VepProvider
-from acmg_pipeline.automated_core.models import Variant
 
 
 class MemoryCache:
@@ -94,14 +92,3 @@ class TransportTests(unittest.TestCase):
         with self.assertRaises(FetchError):
             client.fetch("https://example.org/retry")
         self.assertEqual(len(calls), 2)
-
-    def test_vep_contract(self):
-        class Client:
-            def fetch(self, url, **kwargs):
-                return {"retrieved_at": "2026-09-15", "body": [{"transcript_consequences": [
-                    {"transcript_id": "ENST_TEST.1", "gene_symbol": "TEST", "consequence_terms": ["missense_variant"],
-                     "amino_acids": "R/W", "protein_start": 10, "protein_end": 10}]}]}
-        result = VepProvider(Client(), "test").annotate(Variant("GRCh38", "1", 2, "C", "T"))
-        self.assertEqual(result[0]["ref_aa"], "R")
-        self.assertEqual(result[0]["alt_aa"], "W")
-        self.assertEqual(result[0]["source_version"], "test")

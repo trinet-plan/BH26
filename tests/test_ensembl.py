@@ -70,6 +70,8 @@ class EnsemblIdentityTests(unittest.TestCase):
                                                "ref_aa", "alt_aa", "protein_length_change")},
             {"protein_id": "NP_1.1", "protein_start": 7, "protein_end": 7,
              "ref_aa": "R", "alt_aa": "H", "protein_length_change": 0})
+        self.assertEqual(annotation["source_version"], "116")
+        self.assertTrue(all(item["source_version"] == "116" for item in predictions))
         by_predictor = {item["predictor"]: item for item in predictions}
         self.assertEqual(by_predictor["AlphaMissense"]["score"], 0.9)
         self.assertEqual(by_predictor["SpliceAI"]["score"], 0.2)
