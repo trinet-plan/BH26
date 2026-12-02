@@ -45,6 +45,7 @@ import io
 import json
 import os
 import re
+from collections.abc import Callable
 from contextlib import AsyncExitStack
 from dataclasses import asdict
 from pathlib import Path
@@ -56,6 +57,7 @@ from acmg_pipeline.clinical_note import ClinicalFeature, ClinicalNoteExtraction
 # Importing llm_client also loads .env, so the URLs below can come from it. See its own
 # docstring: LLM_PROVIDER in .env picks the backend for every module, this one included.
 from acmg_pipeline.llm_client import chat_completion, chat_text
+from acmg_pipeline.concurrency import mcp_concurrency, run_bounded
 from acmg_pipeline.mcp_compat import streamable_http_client
 
 
@@ -194,19 +196,40 @@ Find HPO term candidates for this clinical expression:
     return parse_sparql_csv(extract_text(result))
 
 
-async def choose_best_hpo(
-    expression: str,
+async def _choose_best_candidate(
     candidates: list[dict[str, str]],
+    *,
+    id_key: str,
+    label_key: str,
+    system_prompt: str,
+    question: Callable[[str], str],
 ) -> Optional[dict[str, str]]:
+    """Ask the LLM to pick one of `candidates` (or NOT_FOUND) and return it.
+
+    The answer must be exactly one candidate's "ID|||LABEL"; anything else is no match, so
+    only a real candidate can ever come back. `question` builds the user message from the
+    numbered candidate list.
+    """
     if not candidates:
         return None
 
     candidate_text = "\n".join(
-        f"{index}. {item['hpo_id']}|||{item['hpo_label']}"
+        f"{index}. {item[id_key]}|||{item[label_key]}"
         for index, item in enumerate(candidates, start=1)
     )
 
-    system_prompt = """
+    answer, _stats = await chat_text(system_prompt, question(candidate_text))
+    answer = answer.strip()
+    if answer == "NOT_FOUND":
+        return None
+
+    for item in candidates:
+        if answer == f"{item[id_key]}|||{item[label_key]}":
+            return item
+    return None
+
+
+_HPO_CHOICE_SYSTEM_PROMPT = """
 Select the best Human Phenotype Ontology match for a clinical expression.
 
 You MUST choose only from the supplied candidates.
@@ -221,7 +244,17 @@ Rules:
 - Do not add explanations.
 """
 
-    question = f"""
+
+async def choose_best_hpo(
+    expression: str,
+    candidates: list[dict[str, str]],
+) -> Optional[dict[str, str]]:
+    return await _choose_best_candidate(
+        candidates,
+        id_key="hpo_id",
+        label_key="hpo_label",
+        system_prompt=_HPO_CHOICE_SYSTEM_PROMPT,
+        question=lambda candidate_text: f"""
 Clinical expression:
 
 {expression}
@@ -229,17 +262,8 @@ Clinical expression:
 HPO candidates returned by TogoMCP:
 
 {candidate_text}
-"""
-
-    answer, _stats = await chat_text(system_prompt, question)
-    answer = answer.strip()
-    if answer == "NOT_FOUND":
-        return None
-
-    for item in candidates:
-        if answer == f"{item['hpo_id']}|||{item['hpo_label']}":
-            return item
-    return None
+""",
+    )
 
 
 async def search_mondo_candidates(
@@ -328,20 +352,7 @@ def _leading_word_drops(diagnosis: str) -> list[str]:
     return [" ".join(words[i:]) for i in range(1, len(words) - 1)]
 
 
-async def choose_best_mondo(
-    expression: str,
-    candidates: list[dict[str, str]],
-    clinical_note_text: Optional[str] = None,
-) -> Optional[dict[str, str]]:
-    if not candidates:
-        return None
-
-    candidate_text = "\n".join(
-        f"{index}. {item['mondo_id']}|||{item['mondo_label']}"
-        for index, item in enumerate(candidates, start=1)
-    )
-
-    system_prompt = """
+_MONDO_CHOICE_SYSTEM_PROMPT = """
 Select the best Mondo Disease Ontology (MONDO) match for a clinical
 diagnosis expression.
 
@@ -362,12 +373,23 @@ Rules:
 - Do not add explanations.
 """
 
+
+async def choose_best_mondo(
+    expression: str,
+    candidates: list[dict[str, str]],
+    clinical_note_text: Optional[str] = None,
+) -> Optional[dict[str, str]]:
     note_section = (
         f"\nFull clinical note (for context/verification only - the diagnosis\n"
         f"expression above is still what you are matching):\n\n{clinical_note_text}\n"
         if clinical_note_text else ""
     )
-    question = f"""
+    return await _choose_best_candidate(
+        candidates,
+        id_key="mondo_id",
+        label_key="mondo_label",
+        system_prompt=_MONDO_CHOICE_SYSTEM_PROMPT,
+        question=lambda candidate_text: f"""
 Clinical diagnosis:
 
 {expression}
@@ -375,17 +397,8 @@ Clinical diagnosis:
 MONDO candidates returned by EBI OLS4:
 
 {candidate_text}
-"""
-
-    answer, _stats = await chat_text(system_prompt, question)
-    answer = answer.strip()
-    if answer == "NOT_FOUND":
-        return None
-
-    for item in candidates:
-        if answer == f"{item['mondo_id']}|||{item['mondo_label']}":
-            return item
-    return None
+""",
+    )
 
 
 async def resolve_diagnosis_mondo(
@@ -571,16 +584,26 @@ async def resolve_hpo_labels(
         run_sparql_tool = to_openai_tools([run_sparql_mcp_tool])[0]
         mie = await get_ontology_mie(mcp)
 
-        resolved: dict[str, Optional[dict[str, str]]] = {}
-        for index, label in enumerate(unique_labels, start=1):
-            print(f"[HPO] [{index}/{len(unique_labels)}] {label}")
+        async def resolve_one(label: str) -> Optional[dict[str, str]]:
             candidates = await search_hpo_candidates(
                 mcp=mcp,
                 run_sparql_tool=run_sparql_tool,
                 mie=mie,
                 expression=label,
             )
-            best = await choose_best_hpo(label, candidates)
+            return await choose_best_hpo(label, candidates)
+
+        # The labels are independent, so they are looked up at the same time (at most
+        # ACMG_MCP_CONCURRENCY on this session; the LLM gateway bounds the LLM calls). The
+        # results come back in label order, and are printed in that order.
+        found = await run_bounded(
+            [lambda label=label: resolve_one(label) for label in unique_labels],
+            limit=mcp_concurrency(),
+        )
+
+        resolved: dict[str, Optional[dict[str, str]]] = {}
+        for index, (label, best) in enumerate(zip(unique_labels, found), start=1):
+            print(f"[HPO] [{index}/{len(unique_labels)}] {label}")
             if best is None:
                 print("      selected: NOT_FOUND")
             else:

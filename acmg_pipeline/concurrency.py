@@ -10,7 +10,8 @@ How the pipeline runs independent work at the same time, in one place.
   * Stages of one variant (pipeline.evaluate_selected_criteria): the automated providers,
     the literature criteria, the PP1/BS4/PP4 engine and the rule/stub lines.
   * Inside the literature stage: the criteria, and each criterion's papers.
-  * Inside the engine: the PP4 yield search, HPO normalization, the segregation search.
+  * Inside the engine: the PP4 yield search, HPO normalization, the segregation search;
+    inside HPO normalization, its labels (at most ACMG_MCP_CONCURRENCY on its TogoMCP session).
   * Inside the automated stage: the provider steps of ProviderEvidenceResolver.resolve().
 
 [What bounds it]
