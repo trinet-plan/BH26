@@ -43,6 +43,7 @@ Refetch the evidence cache (network needed; review the diff before committing):
 from __future__ import annotations
 
 import argparse
+import asyncio
 import difflib
 import hashlib
 import json
@@ -53,6 +54,8 @@ import socket
 import sys
 import tarfile
 import tempfile
+import threading
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -73,6 +76,9 @@ from requests.structures import CaseInsensitiveDict  # noqa: E402
 
 from acmg_pipeline import pipeline as pipeline_module  # noqa: E402
 from acmg_pipeline import pipeline_interface  # noqa: E402
+from acmg_pipeline.clinical_note import ClinicalNoteExtraction  # noqa: E402
+from acmg_pipeline.services.resolve import ProviderEvidenceResolver  # noqa: E402
+from api.job_store import create_job, delete_job  # noqa: E402
 from acmg_pipeline.criteria import reference_links  # noqa: E402
 # Imported up front so that every module binding connect_pubmed/datetime is in sys.modules
 # when the patches below scan for them.
@@ -780,6 +786,131 @@ def test_target_criteria_matches_golden(harness, evidence_cache):
     assert sorted(body["evidence_lines"]) == sorted(TARGET_CRITERIA_REQUEST["criteria"])
 
     compare_with_golden("target_criteria_mybpc3", body, evidence_cache)
+
+
+# ---------------------------------------------------------------------------
+# The same output under concurrency
+# ---------------------------------------------------------------------------
+
+# The only LLM calls LLM_MAX_CONCURRENCY=4 may add: the first-hit literature searches judge
+# four papers at a time (acmg_pipeline.concurrency.judge_in_windows) and still take the first
+# accepted paper in PMID order, so papers past the answer in its window are judged too.
+WINDOW_EXTRA_CALLS = {
+    # PP4 yield search over the ERepo citations 900001-900005: the answer is the second paper,
+    # 900002; its window also judges 900003 and 900004 (900005 has no text).
+    "mybpc3_c2905p1GA": {"pp4_yield": 2},
+    # PP1 segregation search over 900011-900013: the answer is 900012; its window also
+    # judges 900013. (The PP4 search finds a single paper, so it judges the same one.)
+    "myh7_c1594TC": {"pp1_segregation": 1},
+}
+
+
+def _served_models(va_spec: dict) -> list[dict]:
+    provenance = next(e["value"] for e in va_spec["extensions"] if e["name"] == "llmProvenance")
+    return provenance["servedModels"]
+
+
+@pytest.mark.parametrize("name", sorted(CASES))
+def test_classify_criteria_at_concurrency_four_matches_golden(name, harness, evidence_cache,
+                                                             monkeypatch):
+    """Four LLM slots and four MCP requests per session: the same document as the golden one,
+    and the same LLM calls apart from the documented first-hit windows."""
+    client = TestClient(api_main.app)
+    monkeypatch.delenv("LLM_MAX_CONCURRENCY", raising=False)
+    monkeypatch.delenv("ACMG_MCP_CONCURRENCY", raising=False)
+    run_classify(client, CASES[name])
+    sequential = Counter(harness.llm_sites)
+
+    harness.llm_sites.clear()
+    monkeypatch.setenv("LLM_MAX_CONCURRENCY", "4")
+    monkeypatch.setenv("ACMG_MCP_CONCURRENCY", "4")
+    va_spec = run_classify(client, CASES[name])
+
+    assert harness.unexpected == [], "\n".join(harness.unexpected)
+    concurrent = Counter(harness.llm_sites)
+    extra = Counter(WINDOW_EXTRA_CALLS[name])
+    assert concurrent - sequential == extra
+    assert sequential - concurrent == Counter()
+    served = _served_models(va_spec)
+    assert [m["model"] for m in served] == [FAKE_MODEL]
+    assert served[0]["calls"] == sum(concurrent.values()) == sum(sequential.values()) + sum(extra.values())
+
+    # Apart from that count, every byte is the golden one.
+    served[0]["calls"] -= sum(extra.values())
+    compare_with_golden(name, va_spec, evidence_cache)
+
+
+def test_two_jobs_run_together_while_polls_are_answered(harness, evidence_cache, monkeypatch):
+    """Both classify jobs run at once on the API's event loop and each gives its golden
+    output (its own LLM call count included, so provenance does not leak between jobs), and
+    GET polls are answered while they run - including while a provider sits in a blocking
+    call, which holds on until a poll has been answered. That call now happens in a worker
+    thread; were it on the event loop, no poll could start and finish while it was in progress.
+
+    Deliberately no latency bound: worker threads doing CPU-bound work (parsing cached
+    evidence) share the GIL with the loop, and the first LLM call in a process imports the SDK's
+    lazily loaded modules on the loop, so a poll can take a few hundred ms (seconds, on the
+    first job of a cold process on a slow filesystem)."""
+    real_resolve = ProviderEvidenceResolver.resolve
+    blocking = {"now": 0}
+    blocking_lock = threading.Lock()
+    poll_answered_during_block = threading.Event()
+
+    def slow_resolve(self, *args, **kwargs):
+        # A slow provider, blocking like the real urllib requests: it does not return until a
+        # poll has been answered while it was blocked (or 5 s have passed, which fails the test).
+        with blocking_lock:
+            blocking["now"] += 1
+        try:
+            poll_answered_during_block.wait(timeout=5)
+        finally:
+            with blocking_lock:
+                blocking["now"] -= 1
+        return real_resolve(self, *args, **kwargs)
+
+    monkeypatch.setattr(ProviderEvidenceResolver, "resolve", slow_resolve)
+    monkeypatch.delenv("LLM_MAX_CONCURRENCY", raising=False)
+
+    async def scenario():
+        # What POST /v1/classify_criteria does, with the job started as a task of this loop:
+        # an in-process ASGI client only returns a POST once its background task is done.
+        jobs, tasks = {}, []
+        for name in sorted(CASES):
+            record = pipeline_interface.parse_request_vcf(CASES[name]["vcf"])
+            extraction = ClinicalNoteExtraction.from_json(CASES[name]["extraction"])
+            variant = api_main._variant_identity(record)
+            job = create_job(variant=variant)
+            jobs[name] = job.job_id
+            tasks.append(asyncio.create_task(api_main._execute_classify_job(
+                job.job_id, record, "", variant["gene"], variant["hgvsc"], variant["hgvsp"],
+                extraction)))
+
+        polls = []
+        transport = httpx2.ASGITransport(app=api_main.app)
+        async with httpx2.AsyncClient(transport=transport, base_url="http://golden.test") as client:
+            while not all(task.done() for task in tasks):
+                blocked_before = blocking["now"] > 0
+                statuses = [(await client.get(f"/v1/classify_criteria/{job_id}")).json()["status"]
+                            for job_id in jobs.values()]
+                if blocked_before and blocking["now"] > 0:
+                    poll_answered_during_block.set()
+                polls.append(statuses)
+                await asyncio.sleep(0.01)
+            await asyncio.gather(*tasks)
+            finals = {name: (await client.get(f"/v1/classify_criteria/{job_id}")).json()
+                      for name, job_id in jobs.items()}
+        for job_id in jobs.values():
+            delete_job(job_id)
+        return polls, finals
+
+    polls, finals = asyncio.run(scenario())
+
+    assert harness.unexpected == [], "\n".join(harness.unexpected)
+    for name, job in finals.items():
+        assert job["status"] == "succeeded", json.dumps(job.get("error"), indent=2)
+        compare_with_golden(name, job["va_spec"], evidence_cache)
+    assert ["running", "running"] in polls
+    assert poll_answered_during_block.is_set(), "no poll was answered during a blocking call"
 
 
 # ---------------------------------------------------------------------------

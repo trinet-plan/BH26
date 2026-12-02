@@ -235,6 +235,25 @@ def test_a_cached_paper_is_fetched_once_and_then_read_from_the_cache(monkeypatch
     assert "full_text_cache hit" in ps4_hint
 
 
+# -- stage timings ---------------------------------------------------------------------------
+
+def test_each_stage_logs_how_long_it_took(monkeypatch, tmp_path):
+    from acmg_pipeline.classification import ALL_ACMG_CODES, IMPLEMENTED_CODES
+
+    log_file = tmp_path / "run.log"
+    monkeypatch.setattr(pipeline, "_log_path", lambda: log_file)
+    stub = next(code for code in ALL_ACMG_CODES if code not in IMPLEMENTED_CODES)
+    lines = asyncio.run(pipeline.evaluate_selected_criteria(
+        make_variant({"GENE": "MYH7", "HGVSC": "c.1594T>C"}), ClinicalNoteExtraction(),
+        ("PS2", stub), automated_config={}))
+
+    assert list(lines) == ["PS2", stub]
+    logged = log_file.read_text(encoding="utf-8")
+    # Written from the worker thread that built the lines, and by the caller at the end.
+    assert "[timing] de novo and stub export: " in logged
+    assert "[timing] all stages (2 criteria): " in logged
+
+
 # -- PubMed MCP: a bounded number of requests per session ---------------------------------
 
 def test_one_session_has_at_most_the_configured_requests_in_flight(monkeypatch):

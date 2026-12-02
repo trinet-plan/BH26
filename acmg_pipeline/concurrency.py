@@ -3,7 +3,17 @@ concurrency.py
 
 How the pipeline runs independent work at the same time, in one place.
 
-[What runs concurrently, and what bounds it]
+[What runs at the same time]
+  * Jobs: each API job is a task on the server's one event loop. Blocking work (provider
+    lookups, ERepo, building evidence lines, which fetch reference links) runs in threads via
+    asyncio.to_thread, so the loop keeps serving other jobs and polls.
+  * Stages of one variant (pipeline.evaluate_selected_criteria): the automated providers,
+    the literature criteria, the PP1/BS4/PP4 engine and the rule/stub lines.
+  * Inside the literature stage: the criteria, and each criterion's papers.
+  * Inside the engine: the PP4 yield search, HPO normalization, the segregation search.
+  * Inside the automated stage: the provider steps of ProviderEvidenceResolver.resolve().
+
+[What bounds it]
   * LLM requests: llm_client's per-event-loop semaphore (LLM_MAX_CONCURRENCY, default 1).
     Everything below may start as many tasks as it likes; only that many requests are ever
     in flight, across every job on the loop.

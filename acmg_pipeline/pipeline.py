@@ -29,6 +29,8 @@ OpenAI-compatible client) as-is, and wires together the following:
 import asyncio
 import json
 import re
+import threading
+import time
 import weakref
 from contextlib import AsyncExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
@@ -202,13 +204,31 @@ def _log_path() -> Path:
 _paper_lines: ContextVar[list[tuple[bool, str]] | None] = ContextVar("pipeline_paper_lines", default=None)
 
 
+# Lines are also written from worker threads (stage timings, see _stage_timer()).
+_log_lock = threading.Lock()
+
+
+def _append_to_log(text: str) -> None:
+    with _log_lock, _log_path().open("a", encoding="utf-8") as f:
+        f.write(text)
+
+
 def log(text: str = ""):
     buffer = _paper_lines.get()
     if buffer is not None:
         buffer.append((False, text))
         return
-    with _log_path().open("a", encoding="utf-8") as f:
-        f.write(text + "\n")
+    _append_to_log(text + "\n")
+
+
+@contextmanager
+def _stage_timer(stage: str):
+    """Log how long `stage` took, in the run log (also when it fails)."""
+    started = time.perf_counter()
+    try:
+        yield
+    finally:
+        log(f"[timing] {stage}: {time.perf_counter() - started:.2f}s")
 
 
 def show(text: str):
@@ -233,8 +253,7 @@ def _paper_block():
             shown = [text for is_shown, text in buffer if is_shown]
             if shown:
                 print("\n".join(shown))
-            with _log_path().open("a", encoding="utf-8") as f:
-                f.write("".join(text + "\n" for _is_shown, text in buffer))
+            _append_to_log("".join(text + "\n" for _is_shown, text in buffer))
 
 
 # ---------------------------------------------------------------------------
@@ -1376,17 +1395,65 @@ async def evaluate_selected_criteria(
             "(mcp + erepo_client), but none were provided"
         )
 
-    by_code: dict[str, dict] = {}
+    with _stage_timer(f"all stages ({len(criteria)} criteria)"):
+        resolver = None
+        if automated_subset:
+            resolver = evidence_resolver or ProviderEvidenceResolver.from_config(automated_config)
+            # Identity first: the curated context is looked up by the variant's own key, and a
+            # request that named its variant only as a transcript HGVS has no key until this
+            # runs. It also settles the coordinates every stage's lines are built from, so it
+            # finishes before any stage starts. Blocking (Ensembl), so in a thread.
+            with _stage_timer("identity"):
+                await asyncio.to_thread(_settle_variant, variant, resolver, automated_config)
 
-    if automated_subset:
-        resolver = evidence_resolver or ProviderEvidenceResolver.from_config(automated_config)
-        # Identity first: the curated context is looked up by the variant's own key, and a
-        # request that named its variant only as a transcript HGVS has no key until this runs.
-        _resolve_identity(variant, resolver)
-        _apply_curated_context(variant, automated_config)
-        automated_variant = _automated_variant(variant)
+        # The stages are independent of each other once the variant is settled, so they run at
+        # the same time: the automated providers in a thread, the literature criteria and the
+        # PP1/BS4/PP4 engine on the event loop (they mostly wait on the LLM and PubMed). Each
+        # returns its own {code: line}; nothing here depends on which finishes first.
+        stages = []
+        if automated_subset:
+            stages.append(lambda: asyncio.to_thread(
+                _automated_lines, variant, clinical_note, resolver, automated_config, automated_subset))
+        if literature_subset:
+            stages.append(lambda: _literature_lines(
+                variant, clinical_note, literature_subset, mcp, erepo_client,
+                vcep_name=vcep_name, full_text_cache=full_text_cache, llm_cache=llm_cache))
+        if phenotype_segregation_subset:
+            stages.append(lambda: _phenotype_segregation_lines(
+                variant, clinical_note, phenotype_segregation_subset, automated_config, erepo_client))
+        if de_novo_subset or stub_subset:
+            stages.append(lambda: asyncio.to_thread(
+                _rule_and_stub_lines, variant, clinical_note, automated_config, de_novo_subset, stub_subset))
+
+        by_code: dict[str, dict] = {}
+        for lines in await run_bounded(stages):
+            by_code.update(lines)
+    return {code: by_code[code] for code in criteria}
+
+
+# ---------------------------------------------------------------------------
+# The stages of evaluate_selected_criteria()
+#
+# Building a line can fetch (the reference links and curator info in export.py use blocking
+# `requests`), and so can everything the automated stage does, so that work runs in threads
+# (asyncio.to_thread copies the context, so the LLM provenance recorder and the paper log
+# buffer still apply there). The event loop is then free to serve other jobs and polls.
+# ---------------------------------------------------------------------------
+
+def _settle_variant(variant: VariantRecord, resolver, automated_config: dict) -> None:
+    _resolve_identity(variant, resolver)
+    _apply_curated_context(variant, automated_config)
+
+
+def _automated_lines(
+    variant: VariantRecord, clinical_note: ClinicalNoteExtraction, resolver,
+    automated_config: dict, automated_subset: tuple[str, ...],
+) -> dict[str, dict]:
+    automated_variant = _automated_variant(variant)
+    with _stage_timer("automated providers"):
         resolved = resolver.resolve(
             _provider_identity(variant, clinical_note), automated_variant)
+    with _stage_timer("automated criteria and export"):
         # The reviewed assessments are added whatever was asked for: a caller asking only for
         # PP2 must not be answered from a weaker source than one asking for everything.
         services = make_services(
@@ -1399,53 +1466,81 @@ async def evaluate_selected_criteria(
             criterion_variant, clinical_note, services, automated_config, criteria=automated_subset,
         )
         automated_by_code = {result.criterion: result for result in automated_results}
+        lines = {}
         for code in automated_subset:
             result = automated_by_code.get(code)
             if result is None:
-                by_code[code] = build_workflow_evidence_line(
+                lines[code] = build_workflow_evidence_line(
                     code, variant, status="unknown",
                     description=f"{code} automated evaluation returned no result.",
                     details={"missingInputs": ["automated criterion result"]},
                 )
             else:
-                by_code[code] = build_automated_evidence_line(result, variant)
+                lines[code] = build_automated_evidence_line(result, variant)
+        return lines
 
-    if literature_subset:
+
+async def _literature_lines(
+    variant: VariantRecord, clinical_note: ClinicalNoteExtraction,
+    literature_subset: tuple[str, ...], mcp: ClientSession, erepo_client: ERepoClient, *,
+    vcep_name: str | None, full_text_cache, llm_cache,
+) -> dict[str, dict]:
+    with _stage_timer("literature"):
         literature_results = await judge_variant_from_shared_input(
             variant, clinical_note, mcp, erepo_client, criteria=literature_subset,
             vcep_name=vcep_name, full_text_cache=full_text_cache, llm_cache=llm_cache,
         )
+
+    def export() -> dict[str, dict]:
         gene = str(variant.info.get("GENE", ""))
         hgvsc = str(variant.info.get("HGVSC", ""))
-        for code in literature_subset:
-            aggregated = literature_results.get(code)
-            if aggregated is None:
-                by_code[code] = build_workflow_evidence_line(
-                    code, variant, status="unknown",
-                    description=f"{code} was not evaluated because no literature was resolved.",
-                    details={"missingInputs": ["resolvable literature PMID"]},
-                )
-            else:
-                by_code[code] = build_evidence_line(
-                    aggregated, gene, hgvsc, code, vcep_name=vcep_name, variant=variant,
-                )
+        lines = {}
+        with _stage_timer("literature export"):
+            for code in literature_subset:
+                aggregated = literature_results.get(code)
+                if aggregated is None:
+                    lines[code] = build_workflow_evidence_line(
+                        code, variant, status="unknown",
+                        description=f"{code} was not evaluated because no literature was resolved.",
+                        details={"missingInputs": ["resolvable literature PMID"]},
+                    )
+                else:
+                    lines[code] = build_evidence_line(
+                        aggregated, gene, hgvsc, code, vcep_name=vcep_name, variant=variant,
+                    )
+        return lines
 
-    if phenotype_segregation_subset:
-        phenotype_segregation_results = await pp1_bs4_pp4_engine.evaluate(variant, clinical_note, automated_config, erepo_client)
-        for code in phenotype_segregation_subset:
-            by_code[code] = pp1_bs4_pp4_engine.build_evidence_line(
-                code, phenotype_segregation_results[code], variant,
-            )
+    return await asyncio.to_thread(export)
 
-    if de_novo_subset:
-        de_novo_results = ps2_pm6.evaluate(variant, clinical_note, automated_config)
-        for code in de_novo_subset:
-            by_code[code] = ps2_pm6.build_evidence_line(code, de_novo_results[code], variant)
 
-    for code in stub_subset:
-        by_code[code] = build_stub_evidence_line(code, variant)
+async def _phenotype_segregation_lines(
+    variant: VariantRecord, clinical_note: ClinicalNoteExtraction,
+    phenotype_segregation_subset: tuple[str, ...], automated_config: dict, erepo_client,
+) -> dict[str, dict]:
+    with _stage_timer("PP1/BS4/PP4 engine"):
+        results = await pp1_bs4_pp4_engine.evaluate(variant, clinical_note, automated_config, erepo_client)
 
-    return {code: by_code[code] for code in criteria}
+    def export() -> dict[str, dict]:
+        with _stage_timer("PP1/BS4/PP4 export"):
+            return {code: pp1_bs4_pp4_engine.build_evidence_line(code, results[code], variant)
+                    for code in phenotype_segregation_subset}
+
+    return await asyncio.to_thread(export)
+
+
+def _rule_and_stub_lines(
+    variant: VariantRecord, clinical_note: ClinicalNoteExtraction, automated_config: dict,
+    de_novo_subset: tuple[str, ...], stub_subset: list[str],
+) -> dict[str, dict]:
+    with _stage_timer("de novo and stub export"):
+        lines = {}
+        if de_novo_subset:
+            de_novo_results = ps2_pm6.evaluate(variant, clinical_note, automated_config)
+            for code in de_novo_subset:
+                lines[code] = ps2_pm6.build_evidence_line(code, de_novo_results[code], variant)
+        for code in stub_subset:
+            lines[code] = build_stub_evidence_line(code, variant)
+        return lines
 
 
 async def connect_pubmed(stack: AsyncExitStack) -> ClientSession:
