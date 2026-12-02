@@ -73,6 +73,42 @@ def _gene_disease_draft_policy(args):
     return policy
 
 
+def _resolver_config(args):
+    """prepare-demo-online's flags as the rule-set shape ProviderEvidenceResolver.from_config()
+    reads, so the CLI's resolver is built the way the API's is.
+
+    The flags do not map one to one onto the rule set: the three disease-matching flags are
+    one switch, the MANE and NMD flags both need the PVS1 transcript gates, splice-default is
+    switched on by its flag rather than by a policy version, and the identity lookups have a
+    cache of their own (--cache-dir) beside the evidence cache.
+    """
+    return {
+        "identity_cache_dir": args.cache_dir,
+        "evidence_cache_dir": args.evidence_cache_dir or args.cache_dir,
+        "offline": args.offline,
+        "ensembl_release": args.ensembl_release,
+        "clinvar_release": args.clinvar_release,
+        "population_sources": _population_sources(args),
+        "PM1": {"hotspot": _hotspot_policy(args)} if args.with_pm1_hotspot else {},
+        "with_clingen_dosage": args.with_clingen_dosage,
+        "with_gene2phenotype": args.with_gene2phenotype,
+        "cspec_applicability": args.cspec_applicability,
+        "with_disease_matching": (args.with_mondo_mapping or args.with_clingen_lumping
+                                  or args.with_mondo_hierarchy),
+        "with_gene_disease_associations": args.with_clingen_gene_validity,
+        "with_pvs1_transcript_gates": args.with_mane_transcript or args.with_nmd_prediction,
+        "PVS1": {
+            "with_initiation_assessment": args.with_nmd_prediction,
+            "with_splice_default": args.with_splice_default,
+            "splice_default_policy_version": _splice_default_version(args),
+        },
+        "with_clinvar_spectrum": args.with_clinvar_spectrum,
+        "gene_disease_draft": _gene_disease_draft_policy(args),
+        "with_region_assessment": args.with_region_assessment,
+        "with_bp7_splice_assessment": args.with_bp7_splice_assessment,
+    }
+
+
 def _apply_context_conditions(records, context_path):
     """Set identity['CONDITION'] on every record from --context's record_contexts,
     BEFORE evidence resolution - see --context's own help text for why this has
@@ -278,30 +314,7 @@ def main(argv=None):
                 # what the resolver has no business in: resolving each record's identity, and
                 # the gnomAD batch, whose single multi-variant request is the shape the
                 # committed offline cache holds - a per-variant lookup would replay none of it.
-                resolver = ProviderEvidenceResolver(
-                    args.cache_dir, offline=args.offline,
-                    evidence_cache_dir=args.evidence_cache_dir or args.cache_dir,
-                    ensembl_release=args.ensembl_release,
-                    clinvar_release=args.clinvar_release,
-                    population_sources=_population_sources(args),
-                    hotspot_policy=_hotspot_policy(args) if args.with_pm1_hotspot else None,
-                    with_clingen_dosage=args.with_clingen_dosage,
-                    with_gene2phenotype=args.with_gene2phenotype,
-                    cspec_applicability_path=args.cspec_applicability,
-                    with_disease_matching=(args.with_mondo_mapping or args.with_clingen_lumping
-                                           or args.with_mondo_hierarchy),
-                    with_gene_disease_associations=args.with_clingen_gene_validity,
-                    with_pvs1_transcript_gates=(args.with_mane_transcript
-                                                or args.with_nmd_prediction),
-                    with_initiation_assessment=args.with_nmd_prediction,
-                    with_splice_default=args.with_splice_default,
-                    splice_default_policy_version=_splice_default_version(args),
-                    with_clinvar_spectrum=args.with_clinvar_spectrum,
-                    with_gene_disease_draft=args.with_gene_disease_draft,
-                    gene_disease_draft_policy=_gene_disease_draft_policy(args),
-                    with_region_assessment=args.with_region_assessment,
-                    with_bp7_splice_assessment=args.with_bp7_splice_assessment,
-                )
+                resolver = ProviderEvidenceResolver.from_config(_resolver_config(args))
                 provider = resolver.identity_provider
                 # Every record is mapped before any is reconciled, as before.
                 mapped = {record["record_id"]: identity_candidates(record, provider)

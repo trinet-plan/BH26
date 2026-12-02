@@ -422,12 +422,26 @@ class ProviderEvidenceResolver:
         """The resolver a server-owned rule set (config/demo-rules.json) asks for.
 
         Every optional producer is switched on by the rule set alone. The CLI's
-        prepare-demo-online builds its resolver from command-line flags instead, which do not
-        map one to one onto these keys, so it calls the constructor directly.
+        prepare-demo-online translates its command-line flags into this same shape
+        (automated_cli._resolver_config()), using three keys the rule set leaves out:
+
+        - `identity_cache_dir`: a separate cache for the Ensembl identity lookups. Without
+          it, one client on `evidence_cache_dir` answers both.
+        - `clinvar_release`: the ClinVar release to record; without it, today's date.
+        - `PVS1.with_splice_default`: switches the splice-default producer on or off
+          explicitly. Without it, a `PVS1.splice_default_policy_version` switches it on.
         """
         pvs1 = automated_config.get("PVS1", {})
+        evidence_cache_dir = automated_config.get("evidence_cache_dir", "cache/evidence")
+        identity_cache_dir = automated_config.get("identity_cache_dir")
+        splice_default_version = pvs1.get("splice_default_policy_version")
+        with_splice_default = pvs1.get("with_splice_default")
+        if with_splice_default is None:
+            with_splice_default = splice_default_version
         return cls(
-            automated_config.get("evidence_cache_dir", "cache/evidence"),
+            identity_cache_dir or evidence_cache_dir,
+            evidence_cache_dir=evidence_cache_dir if identity_cache_dir else None,
+            clinvar_release=automated_config.get("clinvar_release"),
             offline=bool(automated_config.get("offline")),
             ensembl_release=automated_config.get("ensembl_release"),
             population_sources=automated_config.get("population_sources"),
@@ -437,8 +451,8 @@ class ProviderEvidenceResolver:
             with_gene_disease_draft=bool(automated_config.get("gene_disease_draft")),
             gene_disease_draft_policy=automated_config.get("gene_disease_draft"),
             with_clinvar_spectrum=bool(automated_config.get("with_clinvar_spectrum")),
-            with_splice_default=bool(pvs1.get("splice_default_policy_version")),
-            splice_default_policy_version=pvs1.get("splice_default_policy_version"),
+            with_splice_default=bool(with_splice_default),
+            splice_default_policy_version=splice_default_version,
             with_initiation_assessment=bool(pvs1.get("with_initiation_assessment")),
             with_gene2phenotype=bool(automated_config.get("with_gene2phenotype")),
             cspec_applicability_path=automated_config.get("cspec_applicability"),
