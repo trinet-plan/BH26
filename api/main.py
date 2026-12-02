@@ -15,7 +15,7 @@ import uuid
 from contextlib import AsyncExitStack
 from functools import cache
 
-from fastapi import BackgroundTasks, FastAPI, HTTPException
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Response
 from pydantic import BaseModel
 
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
@@ -203,12 +203,14 @@ async def _execute_target_criteria_job(job_id: str, record, clinical_note: str,
 
 @app.post("/v1/get_evidence_line_by_target_criteria")
 async def submit_evidence_line_by_target_criteria(
-    request: EvidenceLineByTargetCriteriaRequest, background_tasks: BackgroundTasks
+    request: EvidenceLineByTargetCriteriaRequest, background_tasks: BackgroundTasks, response: Response
 ) -> dict:
     """指定した基準だけを評価し、VA-Spec EvidenceLineを返す(分類は行わない)。
 
-    自動判定基準/未実装基準のみなら同期で200即返し、文献(LLM)判定基準を
-    1つでも含む場合は非同期(job_id + polling)になる。
+    自動判定基準/未実装基準のみなら同期で200即返し、PubMed/LLMを使う基準
+    (文献基準PS3/BS3/PS4/BP5、PP1/BS4/PP4)を1つでも含む場合は非同期
+    (202 + job_id + polling)になる。同期でも、clinical_noteが空でなければ
+    その抽出にLLMを1回使う(空ならLLMは呼ばない)。
     """
     try:
         record = parse_request_vcf(request.vcf)
@@ -232,6 +234,7 @@ async def submit_evidence_line_by_target_criteria(
     job = create_job(variant=variant | {"criteria": list(criteria)})
     background_tasks.add_task(_execute_target_criteria_job, job.job_id, record,
                               request.clinical_note, criteria, job.variant)
+    response.status_code = 202
     return {
         "job_id": job.job_id,
         "status": job.status,

@@ -273,8 +273,9 @@ consumer 側で追加のフィールドを確認する必要はありません�
       -d "$(jq '. + {criteria: ["PM2", "BA1"]}' democase/case1_api_input_case1-noise2.json)" | jq .
     ```
 
-    文献(LLM)判定基準(`PS3`/`BS3`/`PS4`)を1つでも含めると、
-    `/v1/classify_criteria` と同様にjob_id + pollingになる。
+    PubMed/LLMを使う基準(文献判定の`PS3`/`BS3`/`PS4`/`BP5`と`PP1`/`BS4`/`PP4`)を
+    1つでも含めると、`/v1/classify_criteria` と同様に202 + job_id + pollingになる。
+    同期の場合も、`clinical_note`が空でなければその抽出にLLMを1回使う。
 
     ```bash
     JOB_ID=$(curl -s -X POST http://localhost:8000/v1/get_evidence_line_by_target_criteria \
@@ -344,7 +345,8 @@ APIクライアントの実装例は以下にあります。
   python3 examples/target_criteria_client_example.py democase/case1_api_input_case1-noise2.json PM2 BA1
   ```
 
-  文献(LLM)判定基準(`PS3`/`BS3`/`PS4`)を1つでも含めると非同期(job_id + ポーリング)になります。
+  PubMed/LLMを使う基準(`PS3`/`BS3`/`PS4`/`BP5`/`PP1`/`BS4`/`PP4`)を1つでも含めると
+  非同期(202 + job_id + ポーリング)になります。
 
   ```bash
   python3 examples/target_criteria_client_example.py democase/case1_api_input_case1-noise2.json PS3 BS3

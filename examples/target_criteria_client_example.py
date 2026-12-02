@@ -2,7 +2,8 @@
 target_criteria_client_example.py
 api/main.py が公開するACMG判定API(POST/GET /v1/get_evidence_line_by_target_criteria)を
 呼び出す最小構成のクライアントスケルトン。指定したcriteriaが自動判定/未実装のみなら
-サーバーは200を同期即返しし、文献(LLM)判定criteriaを1つでも含む場合は202 + job_idを
+サーバーは200を同期即返しし、PubMed/LLMを使うcriteria(PS3/BS3/PS4/BP5/PP1/BS4/PP4)を
+1つでも含む場合は202 + job_idを
 返して非同期ジョブになる - この2パターンをどちらも扱う流れを示す。認証やリトライ等は
 含まれていないため、実運用ではそのまま使わず、必要な処理を足して利用すること。
 

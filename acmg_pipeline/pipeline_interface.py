@@ -22,7 +22,13 @@ from typing import Any, Optional
 from acmg_pipeline import hpo_mondo_extraction
 from acmg_pipeline.classification import CriterionEvidence, Strength, classify
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction, extract_clinical_note, mark_hpo_ids_verified
-from acmg_pipeline.constants import ALL_ACMG_CODES, LITERATURE_CODES, CriterionStatus, internal_strength
+from acmg_pipeline.constants import (
+    ALL_ACMG_CODES,
+    LITERATURE_CODES,
+    PHENOTYPE_SEGREGATION_CODES,
+    CriterionStatus,
+    internal_strength,
+)
 from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.pipeline import evaluate_selected_criteria, evaluate_variant_evidence_lines
 from acmg_pipeline.vcf_record import VariantRecord, parse_vcf
@@ -114,15 +120,25 @@ async def run_pipeline(
     )
 
 
+# The criteria whose evaluation searches PubMed and asks the LLM: the literature criteria
+# (per-paper judgments over the PubMed MCP) and the PP1/BS4/PP4 engine (a live PubMed + LLM
+# search for PP4's diagnostic yield and for family-segregation papers). The automated, de-novo
+# and stub criteria use neither.
+LITERATURE_WORKFLOW_CODES = LITERATURE_CODES | PHENOTYPE_SEGREGATION_CODES
+
+
 def needs_literature_workflow(criteria: tuple[str, ...]) -> bool:
     """True if any of `criteria` requires the LLM/PubMed literature workflow.
 
     The API layer uses this to route a /v1/get_evidence_line_by_target_criteria
-    request: False means it
-    can answer synchronously (run_selected_criteria() with mcp/erepo_client
-    left None); True means it must go through the async job pattern.
+    request: False means it can answer synchronously (run_selected_criteria()
+    with mcp/erepo_client left None); True means it must go through the async
+    job pattern, which also gives the PP1/BS4/PP4 engine its ERepo client.
+
+    The synchronous route still extracts a non-blank clinical_note with the LLM
+    (run_selected_criteria() below); a blank note costs no LLM call.
     """
-    return bool(set(criteria) & LITERATURE_CODES)
+    return bool(set(criteria) & LITERATURE_WORKFLOW_CODES)
 
 
 async def run_selected_criteria(
