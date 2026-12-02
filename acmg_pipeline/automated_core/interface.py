@@ -38,14 +38,6 @@ _DISEASE_CONTEXT_FIELDS = {
 }
 
 
-def _info_value(variant: VariantRecord, key: str, default=None):
-    wanted = key.casefold()
-    return next(
-        (value for name, value in variant.info.items() if name.casefold() == wanted),
-        default,
-    )
-
-
 def inputs_from_prepared_record(record: dict) -> tuple[VariantRecord, ClinicalNoteExtraction]:
     """Turn one validated prepared-JSON record into the shared input classes."""
     raw_variant = record["variant"]
@@ -69,6 +61,20 @@ def inputs_from_prepared_record(record: dict) -> tuple[VariantRecord, ClinicalNo
     return variant, ClinicalNoteExtraction.from_json(clinical_data)
 
 
+def variant_from_record(variant: VariantRecord) -> Variant:
+    """The internal Variant for a VariantRecord - the one conversion between them."""
+    return Variant(
+        # The shared VariantRecord contract has no assembly member. This
+        # evaluator is GRCh38-only, so an omitted INFO/ASSEMBLY means GRCh38;
+        # any explicitly supplied different assembly is still rejected.
+        assembly=str(variant.info_value("ASSEMBLY", "GRCh38")),
+        chrom=variant.chrom,
+        pos=variant.pos,
+        ref=variant.ref,
+        alt=variant.alt,
+    )
+
+
 def criterion_input(
     variant: VariantRecord,
     clinical_note: ClinicalNoteExtraction,
@@ -78,19 +84,10 @@ def criterion_input(
         raise TypeError("variant must be a VariantRecord")
     if not isinstance(clinical_note, ClinicalNoteExtraction):
         raise TypeError("clinical_note must be a ClinicalNoteExtraction")
-    normalized = Variant(
-        # The shared VariantRecord contract has no assembly member. This
-        # evaluator is GRCh38-only, so an omitted INFO/ASSEMBLY means GRCh38;
-        # any explicitly supplied different assembly is still rejected.
-        assembly=str(_info_value(variant, "ASSEMBLY", "GRCh38")),
-        chrom=variant.chrom,
-        pos=variant.pos,
-        ref=variant.ref,
-        alt=variant.alt,
-    )
+    normalized = variant_from_record(variant)
     data = {"variant": normalized.to_dict(), "clinical_note": asdict(clinical_note)}
     for key in CONTEXT_FIELDS:
-        value = _info_value(variant, key)
+        value = variant.info_value(key)
         if value is not None:
             data[key] = value
     if clinical_note.condition_id or clinical_note.diagnosis:

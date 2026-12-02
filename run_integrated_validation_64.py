@@ -24,7 +24,8 @@ classification.
  only script's ALT="." placeholder trick]
   run_automated_validation_64.py's synthetic VCF rows use ALT="." (parsing
   fails on purpose, forcing identity resolution purely from HGVS - see that
-  script's docstring). acmg_pipeline.pipeline._automated_variant() does NOT
+  script's docstring). acmg_pipeline.automated_core.interface.
+  variant_from_record() does NOT
   go through that same reconcile()-based correction path -
   evaluate_variant_evidence_lines() constructs acmg_pipeline.automated_core.
   models.Variant directly from variant.chrom/pos/ref/alt, which validates

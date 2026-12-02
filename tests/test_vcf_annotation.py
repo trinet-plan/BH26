@@ -11,13 +11,20 @@ from pathlib import Path
 
 from acmg_pipeline.automated_core.input import audit_vcf
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.automated_core.vcf_adapter import parse_vcf as adapter_parse_vcf
 from acmg_pipeline.services.evidence import EvidenceService
 from acmg_pipeline.providers.vcf_annotation import (
     REFUSED, VcfEvidenceProvider, compound_entries, declared_version, field_provenance,
     subfield_order,
 )
-from acmg_pipeline.vcf_record import InfoFieldDef, ParsedVcf, VariantRecord
+from acmg_pipeline.vcf_record import InfoFieldDef, ParsedVcf, VariantRecord, parse_vcf
+
+
+def read_row(path, index=0):
+    """One data row of a fixture, read the way the API reads a single-record request VCF."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    header = [line for line in lines if line.startswith("#")]
+    rows = [line for line in lines if line and not line.startswith("#")]
+    return parse_vcf("\n".join([*header, rows[index]]) + "\n")
 
 
 MAPPING = {
@@ -152,7 +159,7 @@ class AnnotatedVcfTests(unittest.TestCase):
     FIXTURE = Path(__file__).resolve().parent / "fixtures" / "annotated-vcf-example.vcf"
 
     def setUp(self):
-        self.parsed = adapter_parse_vcf(self.FIXTURE)[0]
+        self.parsed = read_row(self.FIXTURE)
         self.variant = Variant("GRCh38", "11", 47352561, "G", "A")
         self.records, self.skipped = VcfEvidenceProvider({
             **MAPPING,
@@ -238,7 +245,7 @@ class CompoundFieldTests(unittest.TestCase):
     FIXTURE = Path(__file__).resolve().parent / "fixtures" / "vep-annotated-example.vcf"
 
     def setUp(self):
-        self.parsed = adapter_parse_vcf(self.FIXTURE)[0]
+        self.parsed = read_row(self.FIXTURE)
         self.variant = Variant("GRCh38", "11", 47352561, "G", "A")
         self.provider = VcfEvidenceProvider(CSQ_MAPPING)
 
@@ -357,7 +364,7 @@ class ExporterVcfTests(unittest.TestCase):
     }
 
     def setUp(self):
-        self.parsed = adapter_parse_vcf(self.FIXTURE)[0]
+        self.parsed = read_row(self.FIXTURE)
         self.variant = Variant("GRCh38", "2", 174757593, "C", "T")
 
     def evidence(self, declaration):
@@ -385,7 +392,7 @@ class ExporterVcfTests(unittest.TestCase):
     def test_an_undeclared_group_is_still_left_to_the_providers(self):
         """AlphaMissense is in the mapping and in the file, and the declaration says nothing
         about it, so it stays unpinned rather than borrowing another group's version."""
-        with_am = adapter_parse_vcf(self.FIXTURE)[1]  # the row carrying AM_CLASS
+        with_am = read_row(self.FIXTURE, 1)  # the row carrying AM_CLASS
         self.assertIn("AM_CLASS", with_am.record.info)
         _records, skipped = VcfEvidenceProvider(self.MAPPING, DECLARATION).get_evidence(
             Variant("GRCh38", "2", 188990344, "G", "A"), with_am)

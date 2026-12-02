@@ -149,13 +149,21 @@ def positional_allele(variant: VariantRecord) -> tuple[str, int, str, str] | Non
         Every positional builder here is GRCh38-only (gnomad_r4, grch38.togovar,
         hg38), so a GRCh37 record used to be linked to whatever sits at those
         coordinates in GRCh38 - a wrong page, silently. An absent INFO/ASSEMBLY
-        still means GRCh38, matching automated_core.interface.criterion_input().
+        still means GRCh38, and the key is matched case-insensitively, as
+        automated_core.interface.variant_from_record() reads it.
+
+    Deliberately looser than variant_from_record(), which it does not call: a
+    link only needs an addressable position, not an evaluable variant, so it
+    also accepts "hg38"-style assembly names, N and lower-case bases, any
+    CHROM name, and REF == ALT - all of which that conversion refuses. The
+    ExpertBoard app does not validate REF/ALT, so its requests can carry
+    lower-case bases and N.
 
     Normalized: a "chr14"-style CHROM to "14" (TogoVar, gnomAD and AutoPVS1 all
     want it bare; only franklin_variant_url() was stripping it before), and
     lower-case bases to upper case.
     """
-    assembly = variant.info.get("ASSEMBLY")
+    assembly = variant.info_value("ASSEMBLY")
     if assembly and str(assembly).strip().casefold() not in _GRCH38_NAMES:
         return None
     if not variant.chrom or not variant.pos or int(variant.pos) < 1:

@@ -72,8 +72,9 @@ from acmg_pipeline.api_input import ApiCaseInput
 from acmg_pipeline import hpo_mondo_extraction
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction, extract_clinical_note
 from acmg_pipeline.inputs import empty_clinical_note
-from acmg_pipeline.vcf_record import VariantRecord
+from acmg_pipeline.vcf_record import VariantRecord, info_key
 from acmg_pipeline.automated_core.identity import reconcile_with_provider
+from acmg_pipeline.automated_core.interface import variant_from_record
 from acmg_pipeline.automated_core.models import Variant as AutomatedVariant
 from acmg_pipeline.gene_disease import build_assessment_document
 from acmg_pipeline.services.resolve import ProviderEvidenceResolver
@@ -1105,10 +1106,10 @@ def _identity_from_info(variant: VariantRecord) -> dict:
     Disease context is deliberately absent: it is supplied separately by the clinical-note
     parser, so a VCF CONDITION or DISEASE_ASSOCIATION value cannot select the disease.
     """
-    wanted = {key.casefold(): key for key in _IDENTITY_INFO_KEYS}
+    wanted = {info_key(key): key for key in _IDENTITY_INFO_KEYS}
     identity = {}
     for name, value in variant.info.items():
-        key = wanted.get(name.casefold())
+        key = wanted.get(info_key(name))
         if key is not None and value not in (None, ""):
             identity[key] = str(value)
     return identity
@@ -1141,7 +1142,7 @@ def _variant_without_vcf_disease_context(variant: VariantRecord) -> VariantRecor
         qual=variant.qual,
         filter=variant.filter,
         info={name: value for name, value in variant.info.items()
-              if name.casefold() not in _VCF_DISEASE_INFO_KEYS},
+              if info_key(name) not in _VCF_DISEASE_INFO_KEYS},
     )
 
 
@@ -1190,7 +1191,7 @@ def _apply_curated_context(variant: VariantRecord, automated_config: dict) -> No
 
 
 # What a request carries about which variant it means, in the shape reconcile() audits.
-_IDENTITY_KEYS = ("TRANSCRIPT", "HGVSC", "CLNVARIATIONID")
+_IDENTITY_KEYS = {info_key(key) for key in ("TRANSCRIPT", "HGVSC", "CLNVARIATIONID")}
 
 
 def _resolve_identity(variant: VariantRecord, resolver) -> None:
@@ -1219,7 +1220,7 @@ def _resolve_identity(variant: VariantRecord, resolver) -> None:
                         "ref": variant.ref, "alt": variant.alt},
         "parsed_variant": None,
         "identity": {key: value for key, value in variant.info.items()
-                     if key.upper() in _IDENTITY_KEYS},
+                     if info_key(key) in _IDENTITY_KEYS},
         "issues": [],
     }
     try:
@@ -1246,21 +1247,6 @@ def _resolve_identity(variant: VariantRecord, resolver) -> None:
         variant.info["identity_provenance"] = resolution["evidence"]
     if outcome["issues"]:
         variant.info["identity_issues"] = list(outcome["issues"])
-
-
-def _automated_variant(variant: VariantRecord) -> AutomatedVariant:
-    """The evidence-cli Variant for provider lookups (GRCh38 unless INFO says otherwise)."""
-    assembly = next(
-        (str(value) for name, value in variant.info.items() if name.casefold() == "assembly"),
-        "GRCh38",
-    )
-    return AutomatedVariant(
-        assembly=assembly,
-        chrom=variant.chrom,
-        pos=variant.pos,
-        ref=variant.ref,
-        alt=variant.alt,
-    )
 
 
 @lru_cache(maxsize=4)
@@ -1444,7 +1430,7 @@ def _automated_lines(
     variant: VariantRecord, clinical_note: ClinicalNoteExtraction, resolver,
     automated_config: dict, automated_subset: tuple[str, ...],
 ) -> dict[str, dict]:
-    automated_variant = _automated_variant(variant)
+    automated_variant = variant_from_record(variant)
     with _stage_timer("automated providers"):
         resolved = resolver.resolve(
             _provider_identity(variant, clinical_note), automated_variant)

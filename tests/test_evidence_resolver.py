@@ -15,8 +15,8 @@ from acmg_pipeline.services.resolve import (
     StaticEvidenceResolver,
 )
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
+from acmg_pipeline.automated_core.interface import variant_from_record
 from acmg_pipeline.pipeline import (
-    _automated_variant,
     _identity_from_info,
     _provider_identity,
     _variant_without_vcf_disease_context,
@@ -93,13 +93,13 @@ def test_identity_drops_empty_and_is_case_insensitive():
 
 
 def test_automated_variant_defaults_to_grch38_and_rejects_others():
-    assert _automated_variant(_vcf_record()).key == "GRCh38:14:23883114:G:A"
+    assert variant_from_record(_vcf_record()).key == "GRCh38:14:23883114:G:A"
     record = _vcf_record()
     record.info.pop("ASSEMBLY")
-    assert _automated_variant(record).key == "GRCh38:14:23883114:G:A"
+    assert variant_from_record(record).key == "GRCh38:14:23883114:G:A"
     record.info["ASSEMBLY"] = "GRCh37"
     with pytest.raises(ValueError, match="GRCh38"):
-        _automated_variant(record)
+        variant_from_record(record)
 
 
 def _resolver(**providers) -> ProviderEvidenceResolver:

@@ -37,7 +37,7 @@ config, etc.) is a separate, external concern this module doesn't touch.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any, Iterator, Optional
 
 _CORE_COLUMNS = ("CHROM", "POS", "ID", "REF", "ALT", "QUAL", "FILTER")
 
@@ -54,6 +54,13 @@ class InfoFieldDef:
     description: str = ""
 
 
+def info_key(name: str) -> str:
+    """The one rule for matching INFO keys: case-insensitively, by casefold().
+
+    VCF keys are ASCII, where this is the same as comparing upper-cased names."""
+    return name.casefold()
+
+
 @dataclass
 class VariantRecord:
     chrom: str
@@ -64,6 +71,14 @@ class VariantRecord:
     qual: str
     filter: str
     info: dict[str, Any] = field(default_factory=dict)
+
+    def info_value(self, key: str, default: Any = None) -> Any:
+        """The value of the first INFO key matching `key` (see info_key()), or `default`."""
+        wanted = info_key(key)
+        return next(
+            (value for name, value in self.info.items() if info_key(name) == wanted),
+            default,
+        )
 
 
 @dataclass
@@ -88,7 +103,11 @@ def _parse_info_def_line(line: str) -> InfoFieldDef:
     desc_idx = body.find(desc_marker)
     description = ""
     if desc_idx != -1:
-        description = body[desc_idx + len(desc_marker):].rstrip('"')
+        description = body[desc_idx + len(desc_marker):]
+        # Only the closing quote: a description may itself end in a quoted value
+        # (Description="Allele frequency,Source="gnomAD",Version="4.1.1"").
+        if description.endswith('"'):
+            description = description[:-1]
         body = body[:desc_idx].rstrip(",")
 
     fields: dict[str, str] = {}
@@ -153,18 +172,39 @@ def _cast_info_value(raw: str, info_def: Optional[InfoFieldDef]) -> Any:
     return [_cast_scalar(v, info_def.type) for v in raw.split(",")]
 
 
-def _parse_info_string(raw_info: str, info_defs: dict[str, InfoFieldDef]) -> dict[str, Any]:
-    info: dict[str, Any] = {}
+def _info_entries(raw_info: str) -> Iterator[tuple[str, Any]]:
+    """Each ;-separated INFO entry as (key, raw value), in file order. A bare flag
+    (e.g. "SOMEFLAG" with no "=") is present -> True."""
     for entry in raw_info.split(";"):
         if not entry:
             continue
-        if "=" not in entry:
-            # Bare flag (e.g. "SOMEFLAG" with no "="): present -> True.
-            info[entry] = True
-            continue
-        key, _, value = entry.partition("=")
-        info[key] = _cast_info_value(value, info_defs.get(key))
+        key, separator, value = entry.partition("=")
+        yield key, (value if separator else True)
+
+
+def _parse_info_string(raw_info: str, info_defs: dict[str, InfoFieldDef]) -> dict[str, Any]:
+    # A key written twice keeps its last value; every occurrence is still cast,
+    # so an invalid earlier value is rejected as it always was.
+    info: dict[str, Any] = {}
+    for key, value in _info_entries(raw_info):
+        info[key] = True if value is True else _cast_info_value(value, info_defs.get(key))
     return info
+
+
+def split_info(raw_info: str) -> dict[str, Any]:
+    """An INFO column as the file wrote it: raw string values, untyped, True for a
+    bare flag. Stricter than parse_vcf()'s reading, for the batch audit
+    (automated_core.input.audit_vcf), which keeps source values verbatim: a key
+    written twice raises ValueError instead of keeping the last value, and a "."
+    entry (the VCF missing value) contributes nothing."""
+    result: dict[str, Any] = {}
+    for key, value in _info_entries(raw_info):
+        if key == _MISSING and value is True:
+            continue
+        if key in result:
+            raise ValueError(f"Duplicate INFO key: {key}")
+        result[key] = value
+    return result
 
 
 def parse_vcf(text: str) -> ParsedVcf:

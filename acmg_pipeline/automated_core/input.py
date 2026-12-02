@@ -7,6 +7,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from acmg_pipeline.automated_core.models import Variant
+from acmg_pipeline.vcf_record import split_info
 
 
 IDENTITY_FIELDS = ("GENE", "TRANSCRIPT", "HGVSC", "HGVSP", "CLNVARIATIONID")
@@ -28,17 +29,6 @@ def sha256_file(path):
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
-
-
-def parse_info(value):
-    result = {}
-    for item in value.split(";"):
-        if item and item != ".":
-            key, sep, val = item.partition("=")
-            if key in result:
-                raise ValueError(f"Duplicate INFO key: {key}")
-            result[key] = val if sep else True
-    return result
 
 
 def _column_index(reference):
@@ -159,7 +149,7 @@ def audit_vcf(path, case_id=None, assembly=None):
         info = {}
         if len(fields) >= 8:
             try:
-                info = parse_info(fields[7])
+                info = split_info(fields[7])
             except ValueError as exc:
                 errors.append(str(exc))
         alts = fields[4].split(",") if len(fields) >= 5 else [None]
