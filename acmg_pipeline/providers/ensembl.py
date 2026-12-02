@@ -7,6 +7,7 @@ from urllib.parse import quote
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.automated_core.reference import normalize
 from acmg_pipeline.providers.http import canonical_json
+from acmg_pipeline.services.evidence import evidence_record
 
 
 VEP_OPTIONS = (
@@ -170,25 +171,25 @@ class EnsemblIdentityProvider:
             raise ValueError("Ensembl transcript consequence disagrees with requested gene")
         consequences = sorted(set(consequence.get("consequence_terms", [])))
         ref_aa, alt_aa = _amino_acids(consequence)
-        annotation = {
-            "category": "annotation", "variant_key": variant.key,
-            "evidence_id": f"urn:sha256:{response_sha256}:annotation:{transcript}",
-            "source": self.name, "source_version": self.release,
-            "retrieved_at": response["retrieved_at"], "quality_status": "PASS",
-            "transcript": transcript, "gene": gene, "hgvsc": expected,
-            "consequences": consequences,
-            "protein_id": consequence.get("protein_id"),
-            "hgvsp": consequence.get("hgvsp"),
-            "protein_start": consequence.get("protein_start"),
-            "protein_end": consequence.get("protein_end"),
-            "exon": consequence.get("exon"), "intron": consequence.get("intron"),
-            "cds_start": consequence.get("cds_start"), "cds_end": consequence.get("cds_end"),
-            "ref_aa": ref_aa, "alt_aa": alt_aa,
-            "protein_length_change": _protein_length_change(consequence, ref_aa, alt_aa),
-            "high_confidence_null_or_splice": bool(
+        annotation = evidence_record(
+            "annotation", variant.key,
+            evidence_id=f"urn:sha256:{response_sha256}:annotation:{transcript}",
+            source=self.name, source_version=self.release,
+            retrieved_at=response["retrieved_at"],
+            transcript=transcript, gene=gene, hgvsc=expected,
+            consequences=consequences,
+            protein_id=consequence.get("protein_id"),
+            hgvsp=consequence.get("hgvsp"),
+            protein_start=consequence.get("protein_start"),
+            protein_end=consequence.get("protein_end"),
+            exon=consequence.get("exon"), intron=consequence.get("intron"),
+            cds_start=consequence.get("cds_start"), cds_end=consequence.get("cds_end"),
+            ref_aa=ref_aa, alt_aa=alt_aa,
+            protein_length_change=_protein_length_change(consequence, ref_aa, alt_aa),
+            high_confidence_null_or_splice=bool(
                 set(consequences) & {"stop_gained", "frameshift_variant", "splice_donor_variant",
                                      "splice_acceptor_variant", "start_lost"}),
-        }
+        )
         predictions = self._prediction_evidence(
             variant.key, transcript, consequence, response["retrieved_at"], response_sha256
         )

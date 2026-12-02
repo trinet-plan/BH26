@@ -36,6 +36,8 @@ from __future__ import annotations
 
 import hashlib
 
+from acmg_pipeline.services.evidence import evidence_record
+
 API = "https://www.ebi.ac.uk/gene2phenotype/api"
 METHOD = "gene2phenotype_molecular_mechanism"
 
@@ -137,39 +139,36 @@ class Gene2PhenotypeProvider:
                 # differently-resolved record for a related condition (see the
                 # docstring above).
                 established = None
-            records.append({
-                "category": "gene_disease",
-                "variant_key": variant.key,
-                "evidence_id": f"g2p:{stable_id}:{release}:{variant.key}",
-                "source": self.name,
-                "source_version": release,
-                "retrieved_at": detail["retrieved_at"],
-                "quality_status": "PASS",
-                "gene": gene,
-                "condition": condition,
+            records.append(evidence_record(
+                "gene_disease", variant.key,
+                evidence_id=f"g2p:{stable_id}:{release}:{variant.key}",
+                source=self.name, source_version=release,
+                retrieved_at=detail["retrieved_at"],
+                gene=gene,
+                condition=condition,
                 # The name G2P curated the disease under, so a candidate list can be read
                 # without resolving every identifier by hand.
-                "condition_label": (body.get("disease") or {}).get("name"),
-                "lof_mechanism_established": established,
-                "inheritance": GENOTYPE_MODES.get(entry.get("genotype")),
+                condition_label=(body.get("disease") or {}).get("name"),
+                lof_mechanism_established=established,
+                inheritance=GENOTYPE_MODES.get(entry.get("genotype")),
                 # Curated by a panel, but read here without a human confirming that this
                 # record is the right one for this case, so it says so.
-                "assessment_method": "automated",
-                "method": METHOD,
-                "policy_version": release,
-                "g2p_stable_id": stable_id,
-                "g2p_confidence": entry.get("confidence"),
-                "g2p_genotype": entry.get("genotype"),
-                "g2p_molecular_mechanism": mechanism.get("mechanism"),
+                assessment_method="automated",
+                method=METHOD,
+                policy_version=release,
+                g2p_stable_id=stable_id,
+                g2p_confidence=entry.get("confidence"),
+                g2p_genotype=entry.get("genotype"),
+                g2p_molecular_mechanism=mechanism.get("mechanism"),
                 # "inferred" or "evidence": how G2P itself arrived at the mechanism.
-                "g2p_mechanism_support": mechanism.get("mechanism_support"),
-                "g2p_panels": sorted(entry.get("panels") or []),
-                "policy_note": (
+                g2p_mechanism_support=mechanism.get("mechanism_support"),
+                g2p_panels=sorted(entry.get("panels") or []),
+                policy_note=(
                     "Derived from the G2P molecular mechanism for this gene-disease record. "
                     "Confidence decides whether the record is used, never whether loss of "
                     "function is the mechanism."
                 ),
-                "response_sha256": hashlib.sha256(
+                response_sha256=hashlib.sha256(
                     str(detail.get("body_sha256") or stable_id).encode()).hexdigest(),
-            })
+            ))
         return records

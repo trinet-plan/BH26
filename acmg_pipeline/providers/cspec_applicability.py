@@ -71,6 +71,8 @@ import json
 import threading
 from pathlib import Path
 
+from acmg_pipeline.services.evidence import evidence_record
+
 METHOD = "clingen_cspec_pvs1_applicability"
 POLICY_VERSION = "BH26-cspec-pvs1-applicability-v1"
 POLICY_NOTE = (
@@ -143,35 +145,32 @@ class CSpecApplicabilityProvider:
         inheritance = _inheritance(entry.get("inheritance") or [])
         records = []
         for condition in entry.get("mondo") or []:
-            record = {
-                "category": "gene_disease",
-                "variant_key": variant.key,
-                "evidence_id": (
+            record = evidence_record(
+                "gene_disease", variant.key,
+                evidence_id=(
                     f"cspec:{gene}:{condition}:{source_version}:"
                     f"{hashlib.sha256(variant.key.encode()).hexdigest()[:16]}"
                 ),
-                "source": self.name,
-                "source_version": source_version,
-                "retrieved_at": document["retrieved_at"],
-                "quality_status": "PASS",
-                "gene": gene,
-                "condition": condition,
-                "inheritance": inheritance,
+                source=self.name, source_version=source_version,
+                retrieved_at=document["retrieved_at"],
+                gene=gene,
+                condition=condition,
+                inheritance=inheritance,
                 # Curated by a panel, but read here without a human confirming that this
                 # record is the right one for this case, so it says so.
-                "assessment_method": "automated",
-                "method": METHOD,
-                "policy_version": POLICY_VERSION,
-                "cspec_pvs1_applicability": stated,
-                "cspec_pp2_applicability": pp2_stated,
-                "cspec_bp1_applicability": bp1_stated,
-                "cspec_svis": sorted(entry.get("svis") or []),
-                "registry_status": document["registry_status"],
-                "policy_note": POLICY_NOTE,
-                "response_sha256": hashlib.sha256(
+                assessment_method="automated",
+                method=METHOD,
+                policy_version=POLICY_VERSION,
+                cspec_pvs1_applicability=stated,
+                cspec_pp2_applicability=pp2_stated,
+                cspec_bp1_applicability=bp1_stated,
+                cspec_svis=sorted(entry.get("svis") or []),
+                registry_status=document["registry_status"],
+                policy_note=POLICY_NOTE,
+                response_sha256=hashlib.sha256(
                     f"{gene}|{condition}|{stated}|{pp2_stated}|{bp1_stated}|{source_version}"
                     .encode()).hexdigest(),
-            }
+            )
             if established is not None:
                 record["lof_mechanism_established"] = established
             if pp2_not_applicable:

@@ -40,6 +40,8 @@ import hashlib
 import io
 import re
 
+from acmg_pipeline.services.evidence import evidence_record
+
 SUMMARY_DIRECTORY = "https://ftp.ncbi.nlm.nih.gov/refseq/MANE/MANE_human/current/"
 METHOD = "mane_select_transcript"
 _SUMMARY_NAME = re.compile(r"MANE\.GRCh38\.v([\d.]+)\.summary\.txt\.gz")
@@ -103,29 +105,26 @@ class ManeTranscriptProvider:
         if not mane or accession(mane) != accession(transcript):
             return []
         digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-        return [{
-            "category": "transcript_assessment",
-            "variant_key": variant.key,
-            "evidence_id": f"urn:sha256:{digest}:mane:{transcript}:{variant.key}",
-            "source": self.name,
-            "source_version": f"MANE v{self.release}",
-            "retrieved_at": response["retrieved_at"],
-            "quality_status": "PASS",
-            "transcript": transcript,
-            "gene": gene,
-            "relevance": "RELEVANT",
-            "assessment_method": "automated",
-            "method": METHOD,
-            "policy_version": f"MANE v{self.release}",
-            "mane_select_accession": mane,
+        return [evidence_record(
+            "transcript_assessment", variant.key,
+            evidence_id=f"urn:sha256:{digest}:mane:{transcript}:{variant.key}",
+            source=self.name, source_version=f"MANE v{self.release}",
+            retrieved_at=response["retrieved_at"],
+            transcript=transcript,
+            gene=gene,
+            relevance="RELEVANT",
+            assessment_method="automated",
+            method=METHOD,
+            policy_version=f"MANE v{self.release}",
+            mane_select_accession=mane,
             **({"exon_relevance": "RELEVANT", "affected_exon": exon} if exon else {}),
-            "evaluated_accession": transcript,
-            "policy_note": (
+            evaluated_accession=transcript,
+            policy_note=(
                 "Relevance asserted because the evaluated transcript is this gene's MANE "
                 "Select. A transcript that is not MANE Select yields no record rather than "
                 "NOT_RELEVANT: curation legitimately uses other transcripts. exon_relevance "
                 "follows only when VEP numbered the exon on this same transcript; without a "
                 "number it stays unasserted rather than being read as absent."
             ),
-            "response_sha256": digest,
-        }]
+            response_sha256=digest,
+        )]

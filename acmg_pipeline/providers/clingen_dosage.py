@@ -49,6 +49,8 @@ from __future__ import annotations
 import hashlib
 import re
 
+from acmg_pipeline.services.evidence import evidence_record
+
 CURATION_LIST_URL = "https://ftp.clinicalgenome.org/ClinGen_gene_curation_list_GRCh38.tsv"
 
 # The mapping is policy, not code: it is recorded on every record so a result says which
@@ -154,38 +156,35 @@ class ClinGenDosageProvider:
         if established is None:
             return []
         digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-        return [{
-            "category": "gene_disease",
-            "variant_key": variant.key,
+        return [evidence_record(
+            "gene_disease", variant.key,
             # The variant key belongs in the id: these records are per variant, and the
             # CLI deduplicates evidence by evidence_id, so a gene-only id collapsed every
             # variant in one gene down to whichever was seen first.
-            "evidence_id": f"urn:sha256:{digest}:clingen-dosage:{gene}:{variant.key}",
-            "source": self.name,
-            "source_version": release,
-            "retrieved_at": response["retrieved_at"],
-            "quality_status": "PASS",
-            "gene": gene,
-            "lof_mechanism_established": established,
+            evidence_id=f"urn:sha256:{digest}:clingen-dosage:{gene}:{variant.key}",
+            source=self.name, source_version=release,
+            retrieved_at=response["retrieved_at"],
+            gene=gene,
+            lof_mechanism_established=established,
             # The disease this score was curated against. Absent when the list names none,
             # which leaves the record unscoped rather than inventing a disease for it.
             **({"condition": entry["disease_id"]} if entry["disease_id"] else {}),
             # Not a curated judgment, and every consumer can see that it is not.
-            "assessment_method": "automated",
-            "method": METHOD,
-            "policy_version": release,
-            "haploinsufficiency_score": entry["score"],
-            "haploinsufficiency_description": entry["description"],
+            assessment_method="automated",
+            method=METHOD,
+            policy_version=release,
+            haploinsufficiency_score=entry["score"],
+            haploinsufficiency_description=entry["description"],
             # Kept under its own name as well, so a reader can see the condition came from
             # the haploinsufficiency curation rather than from anywhere else.
-            "haploinsufficiency_disease_id": entry["disease_id"],
-            "gene_last_evaluated": entry["last_evaluated"],
-            "clingen_gene_id": entry["gene_id"],
-            "policy_note": (
+            haploinsufficiency_disease_id=entry["disease_id"],
+            gene_last_evaluated=entry["last_evaluated"],
+            clingen_gene_id=entry["gene_id"],
+            policy_note=(
                 "Derived from the ClinGen haploinsufficiency score, not from a review of "
                 "this gene-disease pair. A score of 30 (autosomal recessive) yields no "
                 "record, because it does not answer whether loss of function is the "
                 "mechanism."
             ),
-            "response_sha256": digest,
-        }]
+            response_sha256=digest,
+        )]

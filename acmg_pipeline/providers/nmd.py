@@ -50,6 +50,7 @@ import hashlib
 from urllib.parse import quote
 
 from acmg_pipeline.constants import CANONICAL_SPLICE_CONSEQUENCES
+from acmg_pipeline.services.evidence import evidence_record
 
 RULE_SOURCE = "ClinGen PVS1 2018"
 METHOD = "clingen_pvs1_2018_nmd_exon_rule"
@@ -177,24 +178,21 @@ class NmdPredictionProvider:
             "one) - not the exact exon a real skipped-exon or retained-intron outcome "
             "would fall in, which needs RNA-level data this does not have."
         )
-        return [{
-            "category": "nmd_prediction",
-            "variant_key": variant.key,
-            "evidence_id": f"urn:sha256:{digest}:nmd:{transcript}:{variant.key}",
-            "source": self.name,
-            "source_version": self.release,
-            "retrieved_at": response["retrieved_at"],
-            "quality_status": "PASS",
-            "transcript": transcript,
-            "gene": gene,
-            "predicted": predicted,
-            "rule_source": RULE_SOURCE,
-            "exon": raw_position,
-            "position_type": position_type,
-            "assessment_method": "automated",
-            "method": METHOD,
-            "policy_version": RULE_SOURCE,
-            "ensembl_transcript": item.get("transcript_id"),
-            "policy_note": note,
-            "response_sha256": response["body_sha256"],
-        }]
+        return [evidence_record(
+            "nmd_prediction", variant.key,
+            evidence_id=f"urn:sha256:{digest}:nmd:{transcript}:{variant.key}",
+            source=self.name, source_version=self.release,
+            retrieved_at=response["retrieved_at"],
+            transcript=transcript,
+            gene=gene,
+            predicted=predicted,
+            rule_source=RULE_SOURCE,
+            exon=raw_position,
+            position_type=position_type,
+            assessment_method="automated",
+            method=METHOD,
+            policy_version=RULE_SOURCE,
+            ensembl_transcript=item.get("transcript_id"),
+            policy_note=note,
+            response_sha256=response["body_sha256"],
+        )]

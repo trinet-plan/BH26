@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import hashlib
 
+from acmg_pipeline.services.evidence import evidence_record
+
 SPLICEAI_NO_IMPACT_THRESHOLD = 0.1
 METHOD = "clingen_svi_2023_bp7_spliceai_position"
 CALIBRATION_SOURCE = "ClinGen SVI Splicing Subgroup 2023 (PMID:37352859): SpliceAI score <0.1"
@@ -58,26 +60,24 @@ def get_synonymous_assessment(variant, annotation, predictions, policy_version):
         return []
     digest = hashlib.sha256(
         f"{splice.get('evidence_id')}:{variant.key}".encode("utf-8")).hexdigest()
-    return [{
-        "category": "synonymous_assessment",
-        "variant_key": variant.key,
-        "evidence_id": f"urn:sha256:{digest}:bp7-synonymous-assessment:{transcript}",
-        "source": "BH26 BP7 synonymous assessment (derived from VEP consequence + SpliceAI)",
-        "source_version": splice.get("source_version") or splice.get("predictor_version"),
-        "retrieved_at": splice["retrieved_at"],
-        "quality_status": "PASS",
-        "transcript": transcript,
-        "assessment_method": "automated",
-        "method": METHOD,
-        "policy_version": policy_version,
-        "outside_splice_critical_region": "splice_region_variant" not in consequences,
-        "no_predicted_splice_impact": float(splice["score"]) < SPLICEAI_NO_IMPACT_THRESHOLD,
-        "contradictory_rna_evidence": False,
-        "splice_prediction_evidence": splice.get("evidence_id") or splice.get("source"),
-        "calibration_source": CALIBRATION_SOURCE,
-        "position_rule_version": f"{POSITION_RULE}:{policy_version}",
-        "spliceai_score": splice["score"],
-        "policy_note": (
+    return [evidence_record(
+        "synonymous_assessment", variant.key,
+        evidence_id=f"urn:sha256:{digest}:bp7-synonymous-assessment:{transcript}",
+        source="BH26 BP7 synonymous assessment (derived from VEP consequence + SpliceAI)",
+        source_version=splice.get("source_version") or splice.get("predictor_version"),
+        retrieved_at=splice["retrieved_at"],
+        transcript=transcript,
+        assessment_method="automated",
+        method=METHOD,
+        policy_version=policy_version,
+        outside_splice_critical_region="splice_region_variant" not in consequences,
+        no_predicted_splice_impact=float(splice["score"]) < SPLICEAI_NO_IMPACT_THRESHOLD,
+        contradictory_rna_evidence=False,
+        splice_prediction_evidence=splice.get("evidence_id") or splice.get("source"),
+        calibration_source=CALIBRATION_SOURCE,
+        position_rule_version=f"{POSITION_RULE}:{policy_version}",
+        spliceai_score=splice["score"],
+        policy_note=(
             "outside_splice_critical_region is read off VEP's own splice_region_variant "
             "co-annotation, no_predicted_splice_impact off the SpliceAI max delta score "
             "already fetched for every variant - see this module's docstring for the "
@@ -86,7 +86,7 @@ def get_synonymous_assessment(variant, annotation, predictions, policy_version):
             "source exists; a curator's own reviewed synonymous_assessment record "
             "overrides this one whenever it exists."
         ),
-    }]
+    )]
 
 
 __all__ = ["METHOD", "SPLICEAI_NO_IMPACT_THRESHOLD", "get_synonymous_assessment"]

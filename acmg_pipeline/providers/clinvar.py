@@ -7,6 +7,7 @@ from xml.etree import ElementTree
 
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.providers.http import canonical_json
+from acmg_pipeline.services.evidence import evidence_record
 
 VCV = re.compile(r"^VCV(\d{9})(?:\.(\d+))?$")
 PROTEIN_CHANGE = re.compile(r"^([A-Z])(\d+)([A-Z])$")
@@ -227,19 +228,19 @@ class ClinVarProvider:
                 review_statuses.append(node.text.strip())
         digest = hashlib.sha256(response["body"].encode()).hexdigest()
         versioned = returned_accession + (f".{returned_version}" if returned_version else "")
-        evidence = {
-            "category": "clinvar_record", "variant_key": expected_variant.key,
-            "evidence_id": f"https://www.ncbi.nlm.nih.gov/clinvar/variation/{variation_id}/",
-            "source": self.name, "source_version": f"{self.release}:{versioned}",
-            "retrieved_at": response["retrieved_at"], "quality_status": "PASS",
-            "accession": versioned, "variation_id": variation_id,
-            "requested_accession": accession,
-            "requested_version": match.group(2),
-            "version_advanced": bool(match.group(2) and returned_version != match.group(2)),
-            "classifications": sorted(set(classifications)),
-            "review_statuses": sorted(set(review_statuses)), "response_sha256": digest,
-            "use_restriction": "IDENTITY_AND_COMPARATOR_CANDIDATE_ONLY_NOT_PP5_BP6",
-        }
+        evidence = evidence_record(
+            "clinvar_record", expected_variant.key,
+            evidence_id=f"https://www.ncbi.nlm.nih.gov/clinvar/variation/{variation_id}/",
+            source=self.name, source_version=f"{self.release}:{versioned}",
+            retrieved_at=response["retrieved_at"],
+            accession=versioned, variation_id=variation_id,
+            requested_accession=accession,
+            requested_version=match.group(2),
+            version_advanced=bool(match.group(2) and returned_version != match.group(2)),
+            classifications=sorted(set(classifications)),
+            review_statuses=sorted(set(review_statuses)), response_sha256=digest,
+            use_restriction="IDENTITY_AND_COMPARATOR_CANDIDATE_ONLY_NOT_PP5_BP6",
+        )
         identity = {
             "variant": expected_variant.to_dict(), "source": self.name,
             "source_version": f"{self.release}:{versioned}",
@@ -284,18 +285,18 @@ class ClinVarComparatorProvider:
             raise ValueError("Unexpected ClinVar comparator ID list")
         complete = count <= retmax and len(ids) == count
         search_digest = hashlib.sha256(canonical_json(body).encode()).hexdigest()
-        search_evidence = {
-            "category": "comparator_search", "variant_key": query_variant.key,
-            "evidence_id": (f"urn:sha256:{search_digest}:clinvar-ps1-search:"
-                            f'{annotation["transcript"]}'),
-            "source": self.name, "source_version": self.release,
-            "retrieved_at": response["retrieved_at"], "quality_status": "PASS",
-            "transcript": annotation["transcript"], "protein_id": annotation["protein_id"],
-            "protein_start": annotation["protein_start"], "ref_aa": annotation["ref_aa"],
-            "alt_aa": annotation["alt_aa"], "hgvsp": annotation["hgvsp"],
-            "query": term, "returned_count": count, "candidate_ids": [str(value) for value in ids],
-            "complete": complete, "search_scope": "exact_protein_change",
-        }
+        search_evidence = evidence_record(
+            "comparator_search", query_variant.key,
+            evidence_id=(f"urn:sha256:{search_digest}:clinvar-ps1-search:"
+                         f'{annotation["transcript"]}'),
+            source=self.name, source_version=self.release,
+            retrieved_at=response["retrieved_at"],
+            transcript=annotation["transcript"], protein_id=annotation["protein_id"],
+            protein_start=annotation["protein_start"], ref_aa=annotation["ref_aa"],
+            alt_aa=annotation["alt_aa"], hgvsp=annotation["hgvsp"],
+            query=term, returned_count=count, candidate_ids=[str(value) for value in ids],
+            complete=complete, search_scope="exact_protein_change",
+        )
         comparators = []
         for variation_id in ids:
             candidate = self._candidate(str(variation_id), annotation, query_variant,
@@ -310,20 +311,20 @@ class ClinVarComparatorProvider:
         if not all(annotation.get(key) for key in required):
             raise ValueError("PM5 search requires complete transcript/protein annotation")
         found = gene_missense_search(self.client, self.release, annotation["gene"])
-        search = {
-            "category": "comparator_search", "variant_key": query_variant.key,
-            "evidence_id": (f'urn:sha256:{found["digest"]}:clinvar-pm5-search:'
-                            f'{annotation["protein_id"]}:{annotation["protein_start"]}'),
-            "source": self.name, "source_version": self.release,
-            "retrieved_at": found["retrieved_at"], "quality_status": "PASS",
-            "transcript": annotation["transcript"], "protein_id": annotation["protein_id"],
-            "protein_start": annotation["protein_start"], "ref_aa": annotation["ref_aa"],
-            "gene": annotation["gene"], "query": found["term"],
-            "returned_count": found["count"], "search_scope": "residue",
-            "complete": found["complete"],
-            "protein_change_source": "ClinVar esummary gene-level protein_change",
-            "position_confirmation": f'ClinVar VCV protein expression on {annotation["protein_id"]}',
-        }
+        search = evidence_record(
+            "comparator_search", query_variant.key,
+            evidence_id=(f'urn:sha256:{found["digest"]}:clinvar-pm5-search:'
+                         f'{annotation["protein_id"]}:{annotation["protein_start"]}'),
+            source=self.name, source_version=self.release,
+            retrieved_at=found["retrieved_at"],
+            transcript=annotation["transcript"], protein_id=annotation["protein_id"],
+            protein_start=annotation["protein_start"], ref_aa=annotation["ref_aa"],
+            gene=annotation["gene"], query=found["term"],
+            returned_count=found["count"], search_scope="residue",
+            complete=found["complete"],
+            protein_change_source="ClinVar esummary gene-level protein_change",
+            position_confirmation=f'ClinVar VCV protein expression on {annotation["protein_id"]}',
+        )
         if not found["complete"]:
             search["quality_status"] = "INCOMPLETE_SEARCH"
             return search, []
@@ -438,37 +439,37 @@ class ClinVarComparatorProvider:
         versioned = accession + (f".{version}" if accession and version else "") \
             if accession else f"VariationID:{variation_id}"
         digest = hashlib.sha256(response["body"].encode()).hexdigest()
-        return {
-            "category": "comparator", "variant_key": query_variant.key,
-            "evidence_id": (
+        return evidence_record(
+            "comparator", query_variant.key,
+            evidence_id=(
                 f"https://www.ncbi.nlm.nih.gov/clinvar/variation/{variation_id}/#{scope}-"
                 f'{hashlib.sha256((query_variant.key + ":" + annotation["transcript"]).encode()).hexdigest()[:16]}'
             ),
-            "source": "ClinVar", "source_version": f"{self.release}:{versioned}",
-            "retrieved_at": response["retrieved_at"], "quality_status": "PASS",
-            "response_sha256": digest, "accession": versioned, "variation_id": variation_id,
-            "transcript": annotation["transcript"], "protein_id": annotation["protein_id"],
-            "protein_start": annotation["protein_start"], "ref_aa": annotation["ref_aa"],
-            "alt_aa": comparator_alt, "protein_change": comparator_change,
-            "query_alt_aa": annotation["alt_aa"], "query_protein_change": annotation["hgvsp"],
-            "comparator_protein_interval": {
+            source="ClinVar", source_version=f"{self.release}:{versioned}",
+            retrieved_at=response["retrieved_at"],
+            response_sha256=digest, accession=versioned, variation_id=variation_id,
+            transcript=annotation["transcript"], protein_id=annotation["protein_id"],
+            protein_start=annotation["protein_start"], ref_aa=annotation["ref_aa"],
+            alt_aa=comparator_alt, protein_change=comparator_change,
+            query_alt_aa=annotation["alt_aa"], query_protein_change=annotation["hgvsp"],
+            comparator_protein_interval={
                 "start": candidate_annotation.get("protein_start"),
                 "end": candidate_annotation.get("protein_end"),
                 "ref_aa": candidate_annotation.get("ref_aa"),
                 "alt_aa": candidate_annotation.get("alt_aa"),
             },
-            "comparator_hgvsc": selected_hgvsc, "comparator_hgvsc_aliases": hgvsc_values,
-            "comparator_variant": comparator_variant.to_dict(),
-            "classification": classification, "review_status": review_status,
-            "review_status_eligible": review_eligible, "conditions": conditions,
-            "exact_protein_match": scope == "exact_protein_change",
-            "residue_match": scope == "residue", "search_scope": scope,
-            "different_nucleotide_variant": True,
-            "query_spliceai": query_splice_score, "comparator_spliceai": candidate_splice,
-            "splice_effect_checked": splice_checked, "splice_conflict": splice_conflict,
-            "splice_policy": "ClinGen SVI Walker 2023; no-impact delta score <=0.1",
-            "assessment_scope": "protein_level",
-        }
+            comparator_hgvsc=selected_hgvsc, comparator_hgvsc_aliases=hgvsc_values,
+            comparator_variant=comparator_variant.to_dict(),
+            classification=classification, review_status=review_status,
+            review_status_eligible=review_eligible, conditions=conditions,
+            exact_protein_match=scope == "exact_protein_change",
+            residue_match=scope == "residue", search_scope=scope,
+            different_nucleotide_variant=True,
+            query_spliceai=query_splice_score, comparator_spliceai=candidate_splice,
+            splice_effect_checked=splice_checked, splice_conflict=splice_conflict,
+            splice_policy="ClinGen SVI Walker 2023; no-impact delta score <=0.1",
+            assessment_scope="protein_level",
+        )
 
     @staticmethod
     def _changed_residues(annotation):
@@ -550,17 +551,17 @@ class ClinVarHotspotProvider:
                                      self.search_retmax)
         term, count, complete = found["term"], found["count"], found["complete"]
         digest, response = found["digest"], {"retrieved_at": found["retrieved_at"]}
-        search = {
-            "category": "region_search", "variant_key": query_variant.key,
-            "evidence_id": f'urn:sha256:{digest}:clinvar-pm1-search:{annotation["transcript"]}',
-            "source": self.name, "source_version": self.release,
-            "retrieved_at": response["retrieved_at"], "quality_status": "PASS",
-            "transcript": annotation["transcript"], "protein_id": annotation["protein_id"],
-            "gene": annotation["gene"], "query": term, "returned_count": count,
-            "protein_interval": {"start": start, "end": end},
-            "window_aa": window, "method": self.method,
-            "policy_version": self.policy["policy_version"], "complete": complete,
-        }
+        search = evidence_record(
+            "region_search", query_variant.key,
+            evidence_id=f'urn:sha256:{digest}:clinvar-pm1-search:{annotation["transcript"]}',
+            source=self.name, source_version=self.release,
+            retrieved_at=response["retrieved_at"],
+            transcript=annotation["transcript"], protein_id=annotation["protein_id"],
+            gene=annotation["gene"], query=term, returned_count=count,
+            protein_interval={"start": start, "end": end},
+            window_aa=window, method=self.method,
+            policy_version=self.policy["policy_version"], complete=complete,
+        )
         if not complete:
             # A truncated gene search cannot bound the counts, so emit no density evidence.
             search["quality_status"] = "INCOMPLETE_SEARCH"
@@ -570,33 +571,33 @@ class ClinVarHotspotProvider:
         pathogenic = [item for item in counted if item["bucket"] == "pathogenic"]
         benign = [item for item in counted if item["bucket"] == "benign"]
         search["counted_variants"] = counted
-        region = {
-            "category": "region", "variant_key": query_variant.key,
-            "evidence_id": (f'urn:sha256:{digest}:clinvar-pm1-hotspot:'
-                            f'{annotation["protein_id"]}:{start}-{end}'),
-            "source": self.name, "source_version": f"{self.release}:{self.policy['policy_version']}",
-            "retrieved_at": retrieved_at, "quality_status": "PASS",
-            "transcript": annotation["transcript"], "protein_id": annotation["protein_id"],
-            "gene": annotation["gene"], "start": start, "end": end,
-            "region_type": "mutational_hotspot",
+        region = evidence_record(
+            "region", query_variant.key,
+            evidence_id=(f'urn:sha256:{digest}:clinvar-pm1-hotspot:'
+                         f'{annotation["protein_id"]}:{start}-{end}'),
+            source=self.name, source_version=f"{self.release}:{self.policy['policy_version']}",
+            retrieved_at=retrieved_at,
+            transcript=annotation["transcript"], protein_id=annotation["protein_id"],
+            gene=annotation["gene"], start=start, end=end,
+            region_type="mutational_hotspot",
             # Derived from reported density; a human curator never reviewed this region.
-            "assessment_method": "automated",
-            "method": self.method, "policy_version": self.policy["policy_version"],
-            "policy_source": self.policy["policy_source"], "window_aa": window,
-            "min_pathogenic": self.policy["min_pathogenic"],
-            "max_benign": self.policy["max_benign"],
-            "pathogenic_count": len(pathogenic), "benign_count": len(benign),
-            "self_excluded": sum(item["bucket"] == "query_variant" for item in counted),
-            "unplaced_excluded": sum(item["bucket"] == "unplaced_on_protein" for item in counted),
-            "outside_window_excluded": sum(item["bucket"] == "outside_window_on_protein"
+            assessment_method="automated",
+            method=self.method, policy_version=self.policy["policy_version"],
+            policy_source=self.policy["policy_source"], window_aa=window,
+            min_pathogenic=self.policy["min_pathogenic"],
+            max_benign=self.policy["max_benign"],
+            pathogenic_count=len(pathogenic), benign_count=len(benign),
+            self_excluded=sum(item["bucket"] == "query_variant" for item in counted),
+            unplaced_excluded=sum(item["bucket"] == "unplaced_on_protein" for item in counted),
+            outside_window_excluded=sum(item["bucket"] == "outside_window_on_protein"
                                            for item in counted),
-            "counted_variants": counted,
-            "counted_conditions": sorted({condition for item in pathogenic
+            counted_variants=counted,
+            counted_conditions=sorted({condition for item in pathogenic
                                           for condition in item["conditions"]}),
-            "consequence_scope": "missense variant",
-            "protein_change_source": "ClinVar esummary gene-level protein_change",
-            "use_restriction": "HOTSPOT_PROXY_ONLY_NOT_CRITICAL_DOMAIN",
-        }
+            consequence_scope="missense variant",
+            protein_change_source="ClinVar esummary gene-level protein_change",
+            use_restriction="HOTSPOT_PROXY_ONLY_NOT_CRITICAL_DOMAIN",
+        )
         return search, region
 
     def _counts(self, ids, annotation, start, end, retrieved_at, query_variant):

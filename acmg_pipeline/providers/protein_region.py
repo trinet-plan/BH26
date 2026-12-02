@@ -58,6 +58,7 @@ from acmg_pipeline.providers.uniprot_features import (
     CRITICAL_FEATURE_TYPES, fetch_features, fetch_uniprot_accession, feature_interval,
     is_disordered, overlaps,
 )
+from acmg_pipeline.services.evidence import evidence_record
 
 METHOD = "ensembl_translation_length_protein_loss"
 # The provider name a failure of get_region_relevance() is reported under.
@@ -163,33 +164,30 @@ class ProteinRegionProvider:
         lost = total - protein_start + 1
         digest = hashlib.sha256(
             f"{response['body_sha256']}:{protein_start}".encode("utf-8")).hexdigest()
-        return [{
-            "category": "protein_region",
-            "variant_key": variant.key,
-            "evidence_id": f"urn:sha256:{digest}:protein-region:{transcript}:{variant.key}",
-            "source": self.name,
-            "source_version": self.release,
-            "retrieved_at": response["retrieved_at"],
-            "quality_status": "PASS",
-            "transcript": transcript,
-            "gene": gene,
-            "protein_id": protein_id,
-            "lost_residues": lost,
-            "total_protein_length": total,
-            "assessment_method": "automated",
-            "method": METHOD,
-            "policy_version": self.release,
-            "ensembl_transcript": ensembl_transcript,
-            "protein_start": protein_start,
-            "policy_note": (
+        return [evidence_record(
+            "protein_region", variant.key,
+            evidence_id=f"urn:sha256:{digest}:protein-region:{transcript}:{variant.key}",
+            source=self.name, source_version=self.release,
+            retrieved_at=response["retrieved_at"],
+            transcript=transcript,
+            gene=gene,
+            protein_id=protein_id,
+            lost_residues=lost,
+            total_protein_length=total,
+            assessment_method="automated",
+            method=METHOD,
+            policy_version=self.release,
+            ensembl_transcript=ensembl_transcript,
+            protein_start=protein_start,
+            policy_note=(
                 "lost_residues is total - protein_start + 1, counting the termination codon "
                 "and everything downstream. critical_region_disrupted/"
                 "region_biologically_relevant, when present, are a flagged UniProt-derived "
                 "first-pass answer (region_relevance_method), not a curator's own review - "
                 "see this module's docstring."
             ),
-            "response_sha256": response["body_sha256"],
-        }]
+            response_sha256=response["body_sha256"],
+        )]
 
 
 __all__ = ["METHOD", "TRUNCATING", "UNIPROT_REGION_RELEVANCE", "ProteinRegionProvider"]

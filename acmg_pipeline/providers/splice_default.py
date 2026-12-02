@@ -42,6 +42,7 @@ computation.
 from __future__ import annotations
 
 from acmg_pipeline.evidence_methods import SPLICE_DEFAULT_METHOD
+from acmg_pipeline.services.evidence import evidence_record
 
 
 class SpliceDefaultProvider:
@@ -57,22 +58,19 @@ class SpliceDefaultProvider:
     def get_splice_assessment(self, variant, transcript, generated_at):
         if not transcript or not generated_at:
             return []
-        return [{
-            "category": "splice_assessment",
-            "variant_key": variant.key,
-            "evidence_id": f"urn:bh26:splice-default:{variant.key}:{transcript}",
-            "source": self.name,
-            "source_version": self.policy_version,
-            "retrieved_at": generated_at,
-            "quality_status": "PASS",
-            "transcript": transcript,
-            "assessment_method": "automated",
-            "method": SPLICE_DEFAULT_METHOD,
-            "policy_version": self.policy_version,
-            "alternative_rescue": False,
-            "splice_outcome": "OUT_OF_FRAME_PTC",
-            "reading_frame_disrupted": True,
-            "policy_note": (
+        return [evidence_record(
+            "splice_assessment", variant.key,
+            evidence_id=f"urn:bh26:splice-default:{variant.key}:{transcript}",
+            source=self.name, source_version=self.policy_version,
+            retrieved_at=generated_at,
+            transcript=transcript,
+            assessment_method="automated",
+            method=SPLICE_DEFAULT_METHOD,
+            policy_version=self.policy_version,
+            alternative_rescue=False,
+            splice_outcome="OUT_OF_FRAME_PTC",
+            reading_frame_disrupted=True,
+            policy_note=(
                 "Default assumption for a canonical splice donor/acceptor variant, not a "
                 "variant-specific measurement: assumes the empirically more common "
                 "frameshift/intron-retention outcome rather than computing an exon-skip "
@@ -82,7 +80,7 @@ class SpliceDefaultProvider:
                 "alternative-splicing rescue) is likewise a default, not a finding - there is "
                 "no automated way to check it."
             ),
-        }]
+        )]
 
 
 __all__ = ["SpliceDefaultProvider"]

@@ -70,6 +70,7 @@ from acmg_pipeline.providers.uniprot_features import (
     CRITICAL_FEATURE_TYPES, feature_interval, fetch_uniprot_accession, is_disordered, overlaps,
     resolve_covering_entry, sequence_complexity,
 )
+from acmg_pipeline.services.evidence import evidence_record
 
 METHOD = "uniprot_repeat_feature_overlap"
 # A second, sequence-derived repetitiveness signal alongside the feature-based one
@@ -176,31 +177,28 @@ class RegionRepeatProvider:
                 repetitive = True
         digest = hashlib.sha256(
             f"{response['body_sha256']}:{start}-{end}".encode("utf-8")).hexdigest()
-        return [{
-            "category": "region",
-            "variant_key": variant.key,
-            "evidence_id": f"urn:sha256:{digest}:uniprot-repeat:{transcript}:{start}-{end}",
-            "source": self.name,
-            "source_version": used_accession,
-            "retrieved_at": response["retrieved_at"],
-            "quality_status": "PASS",
-            "transcript": transcript,
-            "protein_id": protein_id,
-            "gene": gene,
-            "start": start,
-            "end": end,
-            "region_type": "uniprot_repeat",
-            "assessment_method": "automated",
-            "method": METHOD,
-            "policy_version": self.policy_version,
-            "repetitive": repetitive,
-            "functional_importance": functional,
-            "nonfunctional_repeat": repetitive and not functional,
-            "functional_review_complete": True,
-            "response_sha256": response["body_sha256"],
-            "sequence_complexity": complexity,
-            "isoform_used": used_accession if used_accession != accession else None,
-            "policy_note": (
+        return [evidence_record(
+            "region", variant.key,
+            evidence_id=f"urn:sha256:{digest}:uniprot-repeat:{transcript}:{start}-{end}",
+            source=self.name, source_version=used_accession,
+            retrieved_at=response["retrieved_at"],
+            transcript=transcript,
+            protein_id=protein_id,
+            gene=gene,
+            start=start,
+            end=end,
+            region_type="uniprot_repeat",
+            assessment_method="automated",
+            method=METHOD,
+            policy_version=self.policy_version,
+            repetitive=repetitive,
+            functional_importance=functional,
+            nonfunctional_repeat=repetitive and not functional,
+            functional_review_complete=True,
+            response_sha256=response["body_sha256"],
+            sequence_complexity=complexity,
+            isoform_used=used_accession if used_accession != accession else None,
+            policy_note=(
                 "UniProt Repeat/Compositional-bias feature overlap, OR Wootton-Federhen/SEG "
                 f"sequence complexity <= {SEG_TRIGGER_K1} bits (window >= {SEG_WINDOW} aa), "
                 "over the altered protein interval, flagged as an automated first pass "
@@ -214,7 +212,7 @@ class RegionRepeatProvider:
                 "for why, and for why no overlapping repetitive feature or low-complexity "
                 "window is read as repetitive=False rather than left unset."
             ),
-        }]
+        )]
 
 
 __all__ = ["METHOD", "RegionRepeatProvider"]

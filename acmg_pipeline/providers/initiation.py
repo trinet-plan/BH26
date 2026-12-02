@@ -44,6 +44,7 @@ import hashlib
 from urllib.parse import quote
 
 from acmg_pipeline.evidence_methods import INITIATION_IC01_METHOD
+from acmg_pipeline.services.evidence import evidence_record
 
 METHOD = "ensembl_cds_downstream_in_frame_start"
 START_CODON = "ATG"
@@ -151,30 +152,27 @@ class InitiationProvider:
             return []
         digest = hashlib.sha256(response["body_sha256"].encode("utf-8")).hexdigest()
         alternative_start = self._alternative_start(gene, ensembl_transcript)
-        return [{
-            "category": "initiation_assessment",
-            "variant_key": variant.key,
-            "evidence_id": f"urn:sha256:{digest}:initiation:{transcript}:{variant.key}",
-            "source": self.name,
-            "source_version": self.release,
-            "retrieved_at": response["retrieved_at"],
-            "quality_status": "PASS",
-            "transcript": transcript,
-            "gene": gene,
-            "downstream_in_frame_start": outcome == "found",
+        return [evidence_record(
+            "initiation_assessment", variant.key,
+            evidence_id=f"urn:sha256:{digest}:initiation:{transcript}:{variant.key}",
+            source=self.name, source_version=self.release,
+            retrieved_at=response["retrieved_at"],
+            transcript=transcript,
+            gene=gene,
+            downstream_in_frame_start=outcome == "found",
             # IC03 (upstream_pathogenic_evidence) still asks - see providers/upstream_pathogenic.py.
-            "downstream_start_codon": codon,
-            "assessment_method": "automated",
-            "method": METHOD,
-            "policy_version": self.release,
-            "ensembl_transcript": ensembl_transcript,
-            "policy_note": (
+            downstream_start_codon=codon,
+            assessment_method="automated",
+            method=METHOD,
+            policy_version=self.release,
+            ensembl_transcript=ensembl_transcript,
+            policy_note=(
                 "downstream_in_frame_start/downstream_start_codon are read directly from the "
                 "coding sequence. intact_alternative_transcript (IC01), when present, is a "
                 "flagged Ensembl-derived prediction (alternative_transcript_method), not a "
                 "curator's own review and not validated against a known real case - see this "
                 "module's own docstring. upstream_pathogenic_evidence (IC03) is not derived here."
             ),
-            "response_sha256": response["body_sha256"],
+            response_sha256=response["body_sha256"],
             **alternative_start,
-        }]
+        )]

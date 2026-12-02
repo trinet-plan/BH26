@@ -11,6 +11,7 @@ from decimal import Decimal, InvalidOperation
 from urllib.parse import quote
 
 from acmg_pipeline.providers.http import FetchError, canonical_json
+from acmg_pipeline.services.evidence import evidence_record
 
 
 METADATA_URL = "https://myvariant.info/v1/metadata"
@@ -96,21 +97,20 @@ class DbnsfpProvider:
             score = _number(_first(entry.get("score"))) if isinstance(entry, dict) else None
             if score is None:
                 continue
-            record = {
-                "category": "computational", "variant_key": variant.key,
-                "evidence_id": f"urn:sha256:{digest}:dbnsfp:{key}",
-                "source": self.name,
-                "source_version": f'dbNSFP-{metadata["dbnsfp_version"]}',
-                "retrieved_at": response["retrieved_at"], "quality_status": "PASS",
-                "predictor": predictor,
-                "predictor_version": f'dbNSFP-{metadata["dbnsfp_version"]}',
-                "mechanism": mechanism, "score": str(score),
+            record = evidence_record(
+                "computational", variant.key,
+                evidence_id=f"urn:sha256:{digest}:dbnsfp:{key}",
+                source=self.name, source_version=f'dbNSFP-{metadata["dbnsfp_version"]}',
+                retrieved_at=response["retrieved_at"],
+                predictor=predictor,
+                predictor_version=f'dbNSFP-{metadata["dbnsfp_version"]}',
+                mechanism=mechanism, score=str(score),
                 # The scored release is known, so a calibration can be matched to it.
-                "calibration_eligible": True,
-                "dataset": f'dbNSFP {metadata["dbnsfp_version"]} via MyVariant.info',
-                "response_sha256": digest,
-                "metadata_sha256": metadata["response_sha256"],
-            }
+                calibration_eligible=True,
+                dataset=f'dbNSFP {metadata["dbnsfp_version"]} via MyVariant.info',
+                response_sha256=digest,
+                metadata_sha256=metadata["response_sha256"],
+            )
             rankscore = _number(_first(entry.get("rankscore")))
             if rankscore is not None:
                 record["rankscore"] = str(rankscore)

@@ -1,5 +1,23 @@
 """Validated local evidence transport for annotation, prediction and curation."""
 
+# What a record must carry, non-empty, for EvidenceService to hand it to a criterion.
+REQUIRED_PROVENANCE = ("evidence_id", "source", "source_version", "retrieved_at")
+
+
+def evidence_record(category, variant_key, *, evidence_id, source, source_version, retrieved_at,
+                    quality_status="PASS", **fields):
+    """One normalized evidence record, in the shape EvidenceService accepts.
+
+    A criterion only ever sees a record that names its category and variant, has
+    quality_status "PASS", and records REQUIRED_PROVENANCE (see get_candidates()). Those keys
+    come first, in this order; `fields` follow in the order given.
+    """
+    return {
+        "category": category, "variant_key": variant_key, "evidence_id": evidence_id,
+        "source": source, "source_version": source_version, "retrieved_at": retrieved_at,
+        "quality_status": quality_status, **fields,
+    }
+
 
 class EvidenceService:
     def __init__(self, records):
@@ -26,5 +44,4 @@ class EvidenceService:
                 if item.get("category") == category
                 and item.get("variant_key") == variant.key
                 and item.get("quality_status") == "PASS"
-                and all(item.get(key) for key in
-                        ("evidence_id", "source", "source_version", "retrieved_at"))]
+                and all(item.get(key) for key in REQUIRED_PROVENANCE)]

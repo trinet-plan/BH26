@@ -65,6 +65,8 @@ import hashlib
 import re
 from urllib.parse import unquote
 
+from acmg_pipeline.services.evidence import evidence_record
+
 CATEGORY_POPULATION = "population"
 CATEGORY_ANNOTATION = "annotation"
 CATEGORY_COMPUTATIONAL = "computational"
@@ -218,23 +220,20 @@ class VcfEvidenceProvider:
                     digest = hashlib.sha256(
                         "\n".join(f"{k}={v}" for k, v in sorted(info.items()))
                         .encode("utf-8")).hexdigest()
-                record = grouped[key] = {
-                    "category": category,
-                    "variant_key": variant.key,
-                    "evidence_id": (f"urn:sha256:{digest}:vcf:{category}:"
-                                    f"{_slug(key[1])}:{variant.key}"),
-                    "source": source,
-                    "source_version": version,
-                    "retrieved_at": (parsed.meta.get("fileDate") or "").strip() or None,
-                    "quality_status": "PASS",
+                record = grouped[key] = evidence_record(
+                    category, variant.key,
+                    evidence_id=(f"urn:sha256:{digest}:vcf:{category}:"
+                                 f"{_slug(key[1])}:{variant.key}"),
+                    source=source, source_version=version,
+                    retrieved_at=(parsed.meta.get("fileDate") or "").strip() or None,
                     # A provider queried a source; this was handed to us with the variant.
-                    "origin": "vcf_input",
-                    "assessment_method": "automated",
-                    "method": "annotated_vcf_info",
-                    "policy_version": version,
-                    "info_fields": [],
-                    "response_sha256": digest,
-                }
+                    origin="vcf_input",
+                    assessment_method="automated",
+                    method="annotated_vcf_info",
+                    policy_version=version,
+                    info_fields=[],
+                    response_sha256=digest,
+                )
                 if declaration:
                     # The version did not come from the file; the result says so.
                     record["version_status"] = "DECLARED"
