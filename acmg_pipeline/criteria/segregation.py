@@ -45,7 +45,7 @@ from typing import Optional
 
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction, Family
 from acmg_pipeline.vcf_record import VariantRecord
-from acmg_pipeline.common import (
+from acmg_pipeline.literature_common import (
     MatchStatus, VariantMatchingResult, CuratorHint, FinalResult,
     PaperContribution, AggregatedJudgment,
     aggregate_multi_paper_results as _generic_aggregate_multi_paper_results,
@@ -429,7 +429,7 @@ def finalize(judgment: SegregationJudgment, pmid: Optional[str] = None) -> Final
 
 
 # ============================================================================
-# 4. Multi-paper aggregation - thin wrapper, see evidence_common.py
+# 4. Multi-paper aggregation - thin wrapper, see literature_common.py
 # ============================================================================
 
 def aggregate_multi_paper_results(contributions: list[PaperContribution]) -> AggregatedJudgment:

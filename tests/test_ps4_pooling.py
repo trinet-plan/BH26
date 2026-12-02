@@ -1,6 +1,6 @@
 import unittest
 
-from acmg_pipeline.common import MatchStatus, PaperContribution, VariantMatchingResult
+from acmg_pipeline.literature_common import MatchStatus, PaperContribution, VariantMatchingResult
 from acmg_pipeline.criteria import ps4
 
 

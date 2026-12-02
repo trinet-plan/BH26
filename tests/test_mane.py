@@ -8,7 +8,7 @@ says it was derived rather than reviewed.
 import unittest
 
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.criteria.common import reviewed_or_automated
+from acmg_pipeline.criteria.rule_support import reviewed_or_automated
 from acmg_pipeline.providers.mane import METHOD, ManeTranscriptProvider, accession, parse
 
 

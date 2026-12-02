@@ -58,7 +58,7 @@
   公開DBの未登録は、座位coverage・callabilityが確認できる場合だけ absence の根拠になり得る。
 
   **2026-09-18 更新。** 「TogoVarからレコードが返らないことは `UNKNOWN` とする」と書いて
-  あったが、現在の実装は違う。`criteria/common.py` の `population_context()` は
+  あったが、現在の実装は違う。`criteria/rule_support.py` の `population_context()` は
   `treat_total_absence_as_evidence` を持ち、**PM2だけがこれを渡す**。照会した全ソースが
   正常に解決したうえで何も返さなかった場合（`NO_OBSERVATION`、取得エラーではない）に
   限り、その不在自体を弱い希少性の根拠として `MET / supporting` とし、「座位coverageは

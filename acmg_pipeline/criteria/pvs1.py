@@ -10,7 +10,7 @@ from copy import deepcopy
 from acmg_pipeline.automated_core.interface import criterion_input
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.constants import CriterionStatus
-from acmg_pipeline.criteria.common import (
+from acmg_pipeline.criteria.rule_support import (
     annotation_context, condition_scope, normalize_inheritance, ontology_related,
     described_result as result, resolved_condition, reviewed_or_automated,
 )

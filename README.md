@@ -21,7 +21,7 @@ NOT_EVALUATEDとして保持し、1変異につき全28基準のVA-Spec Evidence
 ```
 acmg_pipeline/            判定パイプライン本体
   classification.py         ACMG/AMPカテゴリの最終分類ロジック
-  common.py                 共通データ型(PaperContribution, FinalResult 等)
+  literature_common.py      文献判定の共通データ型(PaperContribution, FinalResult 等)
   export.py                 GA4GH VA-Spec EvidenceLine形式での出力
   gate.py                   ClinGen ERepoの既存キュレーション確認ゲート
   vcf_record.py             criterion共通入力のVariantRecord

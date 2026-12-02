@@ -192,7 +192,7 @@ GeneReviewsを本番システムに追加接続する優先度は、当初想定
 
 ### 6-2. `locus_model`が常に"heterogeneous"固定だった（yield閾値による近似で対応済み）
 
-PP4の文献検索由来のreferenceは常に`locus_model="heterogeneous"`に固定されており、論文の中心的主張である「locus homogeneity + 診断的yield>90%の場合はPP1をPP4に追加してはいけない（二重計上になる）」というルール（`evaluator.py`の`high_yield_homogeneous`判定）が本番では絶対に発火しない状態だった。
+PP4の文献検索由来のreferenceは常に`locus_model="heterogeneous"`に固定されており、論文の中心的主張である「locus homogeneity + 診断的yield>90%の場合はPP1をPP4に追加してはいけない（二重計上になる）」というルール（`criteria/pp4_points.py`(旧`evaluator.py`)の`high_yield_homogeneous`判定）が本番では絶対に発火しない状態だった。
 
 **論文の厳密な定義との差**: 論文の"Summary of this heuristic approach"のstep 2は「表現型がsubstantially specificで、かつ診断的yieldが90%を超えている」ことを求めており、さらにstep 2.bは「locus homogeneityだが診断的yieldが低い（＝他に原因遺伝子があるかもしれない）」というケースを明示的に想定している。つまりlocus homogeneityは診断的yieldの数字だけから機械的に導出できる値ではなく、本来は「他にこの表現型の原因になる遺伝子が知られていない」という、yieldとは別の文献的事実（CTNS・FBN1の例で論文が別途明記している）が必要。
 

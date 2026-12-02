@@ -1,6 +1,6 @@
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.automated_core.interface import criterion_input
-from acmg_pipeline.criteria.common import NOT_APPLICABLE, annotation_context, curated_context, described_result as result, require_boolean_fields
+from acmg_pipeline.criteria.rule_support import NOT_APPLICABLE, annotation_context, curated_context, described_result as result, require_boolean_fields
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.vcf_record import VariantRecord
 

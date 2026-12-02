@@ -35,7 +35,7 @@ from acmg_pipeline.classification import (
     PHENOTYPE_SEGREGATION_CODES,
 )
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
-from acmg_pipeline.common import MatchStatus, PaperContribution, VariantMatchingResult
+from acmg_pipeline.literature_common import MatchStatus, PaperContribution, VariantMatchingResult
 from acmg_pipeline.criteria import ps3_bs3
 from acmg_pipeline.pipeline import evaluate_variant_evidence_lines
 from acmg_pipeline.pp1_segregation_search import LiteratureSegregationResult
@@ -263,7 +263,7 @@ def test_scored_lines_keep_direction_and_outcome_consistent(lines_by_code):
 
 def test_default_strength_agrees_with_evidence_cli_where_they_overlap():
     """The prefix rule main derives must not drift from evidence-cli's map."""
-    from acmg_pipeline.criteria.common import DEFAULT_STRENGTH
+    from acmg_pipeline.criteria.rule_support import DEFAULT_STRENGTH
     from acmg_pipeline.export import default_strength
 
     for code, expected in DEFAULT_STRENGTH.items():
@@ -274,7 +274,7 @@ def test_default_strength_agrees_with_evidence_cli_where_they_overlap():
 
 def test_outcome_code_omits_the_default_strength_suffix():
     """'PP1_supporting' is not a legal ACMG outcome code; plain 'PP1' is."""
-    from acmg_pipeline.common import PaperContribution, MatchStatus, VariantMatchingResult
+    from acmg_pipeline.literature_common import PaperContribution, MatchStatus, VariantMatchingResult
     from acmg_pipeline.criteria import segregation
     from acmg_pipeline.export import build_evidence_line
 

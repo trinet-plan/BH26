@@ -77,7 +77,7 @@ class MondoHierarchyProvider:
     def related(self, condition_a, condition_b):
         """Whether two MONDO ids are the same term, or parent and child in either direction.
 
-        Unlike acmg_pipeline.criteria.common.ontology_related() (deliberately excludes
+        Unlike acmg_pipeline.criteria.rule_support.ontology_related() (deliberately excludes
         equality - its callers already handle that separately, and PVS1's mechanism gate
         keeps the equal-vs-related distinction visible to the curator), this includes
         equality: it is the single yes/no "does this curated condition count as a match for

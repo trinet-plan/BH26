@@ -52,7 +52,7 @@ from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.vcf_record import VariantRecord
 
 from acmg_pipeline.gate import check_approved_assay, AssayApplicability
-from acmg_pipeline.common import (
+from acmg_pipeline.literature_common import (
     MatchStatus, VariantMatchingResult, CuratorHint, FinalResult,
     PaperContribution, AggregatedJudgment,
     aggregate_multi_paper_results as _generic_aggregate_multi_paper_results,
@@ -785,10 +785,10 @@ def finalize(
 def aggregate_multi_paper_results(contributions: list[PaperContribution]) -> AggregatedJudgment:
     """
     Thin, backward-compatible wrapper around the generic implementation in
-    evidence_common.py (extracted there 2026-09-15 when PS4 and PP1/BS4 were
+    literature_common.py (extracted there 2026-09-15 when PS4 and PP1/BS4 were
     added, so this logic is not duplicated per criterion module) - just
     supplies this module's own OverallDirection.NOT_CLEAR as the sentinel.
-    See evidence_common.aggregate_multi_paper_results for the actual logic
+    See literature_common.aggregate_multi_paper_results for the actual logic
     and docstring.
     """
     return _generic_aggregate_multi_paper_results(contributions, not_clear=OverallDirection.NOT_CLEAR)

@@ -1,6 +1,6 @@
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.automated_core.interface import criterion_input
-from acmg_pipeline.criteria.common import citable, described_result as result, population_context
+from acmg_pipeline.criteria.rule_support import citable, described_result as result, population_context
 from acmg_pipeline.services.population import (
     COMPARISONS, FAF_METHOD, STATISTICS, article, number, observed_frequencies,
 )

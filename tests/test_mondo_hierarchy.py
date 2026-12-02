@@ -2,7 +2,7 @@
 
 import unittest
 
-from acmg_pipeline.criteria.common import ontology_related
+from acmg_pipeline.criteria.rule_support import ontology_related
 from acmg_pipeline.providers.mondo_hierarchy import (
     MAX_ANCESTORS, METHOD, MondoHierarchyProvider,
 )

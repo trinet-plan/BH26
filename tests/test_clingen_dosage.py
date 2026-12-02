@@ -9,7 +9,7 @@ import unittest
 from types import SimpleNamespace
 
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.criteria.common import reviewed_or_automated
+from acmg_pipeline.criteria.rule_support import reviewed_or_automated
 from acmg_pipeline.providers.clingen_dosage import METHOD, ClinGenDosageProvider, parse
 from conftest import FixedBodyClient
 

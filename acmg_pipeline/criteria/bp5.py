@@ -43,7 +43,7 @@ from typing import Optional
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.vcf_record import VariantRecord
 
-from acmg_pipeline.common import (
+from acmg_pipeline.literature_common import (
     MatchStatus, VariantMatchingResult, CuratorHint, FinalResult,
     PaperContribution, AggregatedJudgment,
     aggregate_multi_paper_results as _generic_aggregate_multi_paper_results,
@@ -337,7 +337,7 @@ def finalize(judgment: BP5Judgment, pmid: Optional[str] = None) -> FinalResult:
 
 
 # ============================================================================
-# 4. Multi-paper aggregation - thin wrapper, see common.py
+# 4. Multi-paper aggregation - thin wrapper, see literature_common.py
 # ============================================================================
 
 def aggregate_multi_paper_results(contributions: list[PaperContribution]) -> AggregatedJudgment:

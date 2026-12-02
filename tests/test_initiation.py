@@ -7,7 +7,7 @@ reads IC01 first, so the path still stops for a curator - with this question ans
 import unittest
 
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.criteria.common import reviewed_or_automated
+from acmg_pipeline.criteria.rule_support import reviewed_or_automated
 from acmg_pipeline.providers.initiation import (
     IC01_METHOD, METHOD, InitiationProvider, downstream_in_frame_start,
 )

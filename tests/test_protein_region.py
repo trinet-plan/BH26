@@ -10,7 +10,7 @@ why this default direction was picked, checked against the real VHL c.610G>T gro
 import unittest
 
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.criteria.common import reviewed_or_automated
+from acmg_pipeline.criteria.rule_support import reviewed_or_automated
 from acmg_pipeline.providers.http import FetchError
 from acmg_pipeline.providers.protein_region import METHOD, UNIPROT_METHOD, ProteinRegionProvider
 

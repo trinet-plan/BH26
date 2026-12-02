@@ -44,7 +44,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
 
-from acmg_pipeline.common import (
+from acmg_pipeline.literature_common import (
     AggregatedJudgment, is_not_clear, relevant_contributions, strength_tier_from_paper_count,
 )
 from acmg_pipeline.constants import (

@@ -85,7 +85,7 @@ class VaSpecTests(unittest.TestCase):
 
     def test_all_supported_criteria_map(self):
         from acmg_pipeline.automated_core.models import CRITERIA
-        from acmg_pipeline.criteria.common import DEFAULT_STRENGTH
+        from acmg_pipeline.criteria.rule_support import DEFAULT_STRENGTH
 
         for code in CRITERIA:
             if code in {"PVS1", "PP5", "BP6"}:

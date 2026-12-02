@@ -7,7 +7,7 @@ from acmg_pipeline.classification import (
     ClassificationCategory, CriterionEvidence, CriterionStatus, Strength,
     classify, from_aggregated_judgment,
 )
-from acmg_pipeline.common import MatchStatus, PaperContribution, VariantMatchingResult
+from acmg_pipeline.literature_common import MatchStatus, PaperContribution, VariantMatchingResult
 from acmg_pipeline.constants import STUB_CODES
 from acmg_pipeline.criteria import bp5, ps4, segregation, stubs
 from acmg_pipeline.criteria.registry import get_criterion_evidence

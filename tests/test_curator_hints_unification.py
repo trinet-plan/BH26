@@ -12,7 +12,7 @@
 
 import unittest
 
-from acmg_pipeline.common import CuratorHint
+from acmg_pipeline.literature_common import CuratorHint
 from acmg_pipeline.export import _hints_extension, _structured_evidence_item_hints
 
 

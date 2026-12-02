@@ -55,7 +55,7 @@
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.automated_core.interface import criterion_input
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.criteria.common import (
+from acmg_pipeline.criteria.rule_support import (
     citable, described_result as result, normalize_inheritance, population_context,
     reviewed_or_automated,
 )

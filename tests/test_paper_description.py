@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from acmg_pipeline.common import MatchStatus, VariantMatchingResult
+from acmg_pipeline.literature_common import MatchStatus, VariantMatchingResult
 from acmg_pipeline.export import _paper_description
 
 

@@ -26,13 +26,13 @@ VA-Spec EvidenceLine (as a plain dict, ready for json.dump()).
   otherwise accurate.
 
 [Criterion-agnostic by design]
-  This module only imports the generic shapes from evidence_common.py
+  This module only imports the generic shapes from literature_common.py
   (MatchStatus, CuratorHint, PaperContribution, AggregatedJudgment) - never
   a criterion-specific direction Enum (OverallDirection, or whatever PS4 /
   PP1&BS4 define). "Is this the neutral/inconclusive case" is checked as
   `direction.value == "not_clear"` rather than `direction == SomeEnum.
   NOT_CLEAR`, since every direction Enum in this project uses that literal
-  string for its neutral member (see evidence_common.py's own docstring).
+  string for its neutral member (see literature_common.py's own docstring).
   This is what lets build_evidence_line() work unmodified for any of the
   three judgment modules above, and any future one that follows the same
   convention.
@@ -104,7 +104,7 @@ from ga4gh.core.models import Coding, Extension, MappableConcept
 from ga4gh.va_spec.base.core import Agent, Contribution, Direction, Document, EvidenceLine, Method
 from ga4gh.va_spec.base.enums import System
 
-from acmg_pipeline.common import (
+from acmg_pipeline.literature_common import (
     AggregatedJudgment, CuratorHint, MatchStatus, PaperContribution,
     is_not_clear, relevant_contributions, strength_tier_from_paper_count,
 )
@@ -214,7 +214,7 @@ def _integrated_line_schema() -> dict:
       three names are never emitted.  VA-Spec documents under
       va_spec_output/ that still show them predate the merge.  A criterion
       that is inapplicable rather than merely undecided is marked inside
-      provenance instead - see acmg_pipeline.criteria.common.NOT_APPLICABLE.
+      provenance instead - see acmg_pipeline.criteria.rule_support.NOT_APPLICABLE.
 
     So the schema file itself is NOT edited - its sha256 is recorded as
     provenance by acmg_pipeline.automated_va_spec.output_schema_sha256() and travels
@@ -421,7 +421,7 @@ def _strength_blocks(
     # DIFFERS from the criterion's own default - "PP1_supporting" is not a
     # legal code, because supporting is what plain PP1 already means. This
     # is the same rule evidence-cli applies in
-    # acmg_pipeline/criteria/common.py result(); before the merge nothing
+    # acmg_pipeline/criteria/rule_support.py result(); before the merge nothing
     # checked it on this side, and
     # PP1/BS4 at the supporting tier emitted the illegal form.
     outcome = MappableConcept(

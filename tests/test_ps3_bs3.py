@@ -2,7 +2,7 @@ import unittest
 
 import pytest
 
-from acmg_pipeline.common import MatchStatus, PaperContribution, VariantMatchingResult
+from acmg_pipeline.literature_common import MatchStatus, PaperContribution, VariantMatchingResult
 from acmg_pipeline.criteria import ps3_bs3
 
 
@@ -153,7 +153,7 @@ def test_from_aggregated_judgment_does_not_count_an_unmatched_paper():
     """An unsuccessful-match paper is not relevant evidence, whatever its direction says."""
     from acmg_pipeline import gate
     from acmg_pipeline.classification import CriterionStatus, Strength, from_aggregated_judgment
-    from acmg_pipeline.common import AggregatedJudgment, FinalResult, PaperContribution
+    from acmg_pipeline.literature_common import AggregatedJudgment, FinalResult, PaperContribution
 
     def contribution(pmid, status):
         judgment = _judgment("Both assays showed a clear damaging effect.",

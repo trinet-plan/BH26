@@ -5,7 +5,7 @@ synonymous_assessment.py's own module docstring."""
 import unittest
 
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.criteria.common import reviewed_or_automated
+from acmg_pipeline.criteria.rule_support import reviewed_or_automated
 from acmg_pipeline.providers.synonymous_assessment import (
     METHOD, SPLICEAI_NO_IMPACT_THRESHOLD, get_synonymous_assessment,
 )

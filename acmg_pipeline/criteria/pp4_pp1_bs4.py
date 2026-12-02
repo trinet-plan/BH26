@@ -39,7 +39,7 @@ from enum import Enum
 from typing import Optional
 
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction, Relative
-from acmg_pipeline.criteria.evaluator import (
+from acmg_pipeline.criteria.pp4_points import (
     LOCUS_EVIDENCE_CAP,
     PP4EvaluationResult,
     evaluate_pp4,

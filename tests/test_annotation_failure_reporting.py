@@ -13,7 +13,7 @@ import unittest
 
 from acmg_pipeline.automated_engine import evaluate_prepared_record, make_services
 from acmg_pipeline.constants import CriterionStatus
-from acmg_pipeline.criteria.common import (
+from acmg_pipeline.criteria.rule_support import (
     annotation_context, curated_context, retrieval_failures,
 )
 

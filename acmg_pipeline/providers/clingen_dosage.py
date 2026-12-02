@@ -13,7 +13,7 @@
   gene_disease_draft.py's rule holds: an aggregate metric cannot by itself establish a
   disease mechanism. So every record here carries assessment_method="automated" with the
   method and policy_version that produced it - the shape
-  acmg_pipeline.criteria.common.reviewed_or_automated() accepts for exactly this case - and
+  acmg_pipeline.criteria.rule_support.reviewed_or_automated() accepts for exactly this case - and
   never a curator/reviewed_at. A reviewed assessment for the same gene and disease outranks
   it: _resolve_mechanism() decides on the reviewed record and keeps this one as evidence.
 

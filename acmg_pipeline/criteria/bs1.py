@@ -1,6 +1,6 @@
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.automated_core.interface import criterion_input
-from acmg_pipeline.criteria.common import citable, described_result as result, population_context
+from acmg_pipeline.criteria.rule_support import citable, described_result as result, population_context
 from acmg_pipeline.services.population import (
     COMPARISONS, FAF_METHOD, STATISTICS, article, number, observed_frequencies,
 )
@@ -26,7 +26,7 @@ def disease_specific_threshold(input_data):
     IDs at different granularity (e.g. BRCA2: both MONDO:0700269 and MONDO:0012933, both
     labelled "BRCA2-related cancer predisposition"; RAF1: both MONDO:0021060 "RASopathy" and
     MONDO:0018997 "Noonan syndrome" - the same real gap ontology_related() met on CDH1 in
-    PVS1's mechanism gate, see criteria/common.py) - and inheritance is not resolved at all
+    PVS1's mechanism gate, see criteria/rule_support.py) - and inheritance is not resolved at all
     for most of this project's ERepo-sourced cases (no clinical note to extract it from), so
     requiring an exact match on either would make a real, gene-wide VCEP number apply to
     almost nothing. A gene-wide threshold still requires a disease context to exist at all

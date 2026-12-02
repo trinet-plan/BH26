@@ -1,8 +1,9 @@
 """
-evidence_common.py
-Infrastructure shared across every criterion-specific judgment module in this
-project (ps3_bs3_judgment.py for PS3/BS3, ps4_judgment.py for PS4,
-segregation_judgment.py for PP1/BS4, and any future ones).
+acmg_pipeline/literature_common.py (formerly evidence_common.py, then common.py)
+Infrastructure shared across every literature (per-paper LLM) judgment module in
+this project (criteria/ps3_bs3.py for PS3/BS3, criteria/ps4.py for PS4,
+criteria/segregation.py for PP1/BS4, criteria/bp5.py for BP5, and any future ones).
+Rule-based criteria share criteria/rule_support.py instead.
 
 [Why this module exists]
   ps3_bs3_judgment.py originally defined all of this itself, since PS3/BS3

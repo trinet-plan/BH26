@@ -1,3 +1,11 @@
+"""Helpers shared by the rule-based criterion evaluators (criteria/<code>.py).
+
+Result construction (result, described_result, the per-criterion descriptions), evidence
+selection (reviewed_or_automated, curated_context, annotation_context, population_context),
+condition/ontology matching, and the strength names re-exported from constants. The
+literature (per-paper LLM) judgments share acmg_pipeline/literature_common.py instead.
+"""
+
 from dataclasses import replace
 
 from acmg_pipeline.constants import DEFAULT_STRENGTH, CriterionStatus, outcome_code  # noqa: F401

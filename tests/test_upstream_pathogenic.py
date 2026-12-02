@@ -9,7 +9,7 @@ the provider only makes it when the data supports it.
 import unittest
 
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.criteria.common import reviewed_or_automated
+from acmg_pipeline.criteria.rule_support import reviewed_or_automated
 from acmg_pipeline.providers.upstream_pathogenic import (
     METHOD, UpstreamPathogenicProvider, gene_pathogenic_search,
 )

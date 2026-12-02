@@ -22,7 +22,7 @@ case-control/cohort counts instead of functional-assay results.
   (a real example: 9+ papers bundled into "20+ affected reported"), not one
   paper read in isolation - reading a single cited PMID and concluding
   "insufficient" from it alone previously produced a wrong rejection. This
-  is exactly what the multi-paper aggregation in evidence_common.py already
+  is exactly what the multi-paper aggregation in literature_common.py already
   handles (built for PS3/BS3, reused here unchanged) - judge_variant() in
   the pipeline should be called with ALL of ERepo's evidence_pmids for a
   PS4 lookup, never just one.
@@ -47,7 +47,7 @@ from typing import Optional
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.vcf_record import VariantRecord
 
-from acmg_pipeline.common import (
+from acmg_pipeline.literature_common import (
     MatchStatus, VariantMatchingResult, CuratorHint, FinalResult,
     PaperContribution, AggregatedJudgment,
     aggregate_multi_paper_results as _generic_aggregate_multi_paper_results,
@@ -426,7 +426,7 @@ def finalize(judgment: PS4Judgment, pmid: Optional[str] = None) -> FinalResult:
 
 
 # ============================================================================
-# 4. Multi-paper aggregation - thin wrapper, see evidence_common.py, plus a
+# 4. Multi-paper aggregation - thin wrapper, see literature_common.py, plus a
 #    pooled-case-series fallback specific to PS4 (see
 #    _pooled_case_series_aggregate() below)
 # ============================================================================
@@ -510,7 +510,7 @@ def aggregate_multi_paper_results(contributions: list[PaperContribution]) -> Agg
     """
     Same generic aggregation as ps3_bs3_judgment.py's wrapper, but this is
     the criterion this design-doc lesson was actually about (section 4/3-3:
-    a real PS4 determination pooled 9+ papers) - see evidence_common.
+    a real PS4 determination pooled 9+ papers) - see literature_common.
     aggregate_multi_paper_results for the logic itself. When that generic
     pass finds no single paper confidently reaching PS4 on its own, tries
     _pooled_case_series_aggregate() as a fallback before giving up to

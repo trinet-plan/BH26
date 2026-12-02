@@ -1,5 +1,5 @@
 from acmg_pipeline.automated_core.interface import criterion_input
-from acmg_pipeline.criteria.common import with_description
+from acmg_pipeline.criteria.rule_support import with_description
 from acmg_pipeline.criteria.comparator import evaluate_comparator
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.vcf_record import VariantRecord

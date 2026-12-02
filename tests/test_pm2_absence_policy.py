@@ -18,7 +18,7 @@ from acmg_pipeline.automated_core.interface import inputs_from_prepared_record
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.criteria import pm2
-from acmg_pipeline.criteria.common import DEFAULT_STRENGTH
+from acmg_pipeline.criteria.rule_support import DEFAULT_STRENGTH
 from acmg_pipeline.providers.local import LocalPopulationProvider
 from acmg_pipeline.services.population import PopulationService, usable_observations
 

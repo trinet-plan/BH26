@@ -11,7 +11,7 @@ from acmg_pipeline.services.resolve import StaticEvidenceResolver
 from acmg_pipeline.automated_core.models import CriterionResult
 from acmg_pipeline.classification import ALL_ACMG_CODES
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
-from acmg_pipeline.common import MatchStatus, PaperContribution, VariantMatchingResult
+from acmg_pipeline.literature_common import MatchStatus, PaperContribution, VariantMatchingResult
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.criteria import segregation
 from acmg_pipeline.export import build_automated_evidence_line, build_evidence_line

@@ -55,7 +55,7 @@ from acmg_pipeline.criteria import ps3_bs3 as ps3bs3_mod
 from acmg_pipeline.criteria import ps4 as ps4_mod
 from acmg_pipeline.criteria import bp5 as bp5_mod
 from acmg_pipeline.criteria import segregation as seg_mod
-from acmg_pipeline.common import (
+from acmg_pipeline.literature_common import (
     PaperContribution, AggregatedJudgment, FinalResult, CuratorHint,
     MatchStatus, VariantMatchingResult,
 )

@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.criteria.common import reviewed_or_automated
+from acmg_pipeline.criteria.rule_support import reviewed_or_automated
 from acmg_pipeline.providers.http import FetchError
 from acmg_pipeline.providers.region_repeat import METHOD, SEG_TRIGGER_K1, RegionRepeatProvider
 
