@@ -2,7 +2,7 @@
 ps4.py
 PS4 (case-control / cohort prevalence) judgment logic (prompt design +
 structured output + human-curator hints), modeled directly on
-ps3_bs3_judgment.py but for a completely different extraction target:
+ps3_bs3.py but for a completely different extraction target:
 case-control/cohort counts instead of functional-assay results.
 
 [Status - carried over from design doc section 4]
@@ -14,7 +14,7 @@ case-control/cohort counts instead of functional-assay results.
   structured extraction + multi-paper aggregation) to case-control data,
   per design doc section 4's own draft. Treat accordingly - this has not
   been through the multiple rounds of real-data-driven refinement that
-  ps3_bs3_judgment.py's safety nets (detect_experiment_conflict etc.) went
+  ps3_bs3.py's safety nets (detect_experiment_conflict etc.) went
   through.
 
 [Key design-doc lesson this module is built around, section 4/3-3]
@@ -304,7 +304,7 @@ def generate_curator_hints(judgment: PS4Judgment, pmid: Optional[str] = None) ->
     """
     Analogous to ps3_bs3_judgment.generate_curator_hints, but for the PS4
     schema. `pmid` is optional but should be passed whenever available, for
-    the same reason as in ps3_bs3_judgment.py: an unattributed "this paper"/
+    the same reason as in ps3_bs3.py: an unattributed "this paper"/
     "this judgment" hint becomes ambiguous the moment it is read outside the
     one FinalResult it was generated for.
     """
@@ -508,7 +508,7 @@ def _pooled_case_series_aggregate(contributions: list[PaperContribution]) -> Opt
 
 def aggregate_multi_paper_results(contributions: list[PaperContribution]) -> AggregatedJudgment:
     """
-    Same generic aggregation as ps3_bs3_judgment.py's wrapper, but this is
+    Same generic aggregation as ps3_bs3.py's wrapper, but this is
     the criterion this design-doc lesson was actually about (section 4/3-3:
     a real PS4 determination pooled 9+ papers) - see literature_common.
     aggregate_multi_paper_results for the logic itself. When that generic

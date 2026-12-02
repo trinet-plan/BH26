@@ -6,7 +6,7 @@ the same ERepo interpretation the expert-panel call comes from.
 
 The disease is an INPUT, not a label. ACMG's own minimal input is a variant plus a condition,
 and supplying it is supplying what a clinician would. What must never be supplied is the PVS1
-outcome, which lives in test_data/pvs1_erepo_cases.py's registry and is only ever compared
+outcome, which lives in test_data/pvs1_erepo_cases.json's registry and is only ever compared
 against - see that file's own `purpose` for the same rule.
 
 Not every variant resolves. ERepo publishes a subset of its interpretations through this

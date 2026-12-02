@@ -1,6 +1,6 @@
 """Per-variant evidence resolution, shared by the CLI and the integrated pipeline.
 
-Before this module, `acmg/cli.py`'s `prepare-demo-online` was the only
+Before this module, the CLI's (acmg_pipeline/automated_cli.py) `prepare-demo-online` was the only
 place that knew how to drive the providers, and the integrated pipeline
 took evidence as an argument instead. Both now go through
 `VariantProviderSuite` for everything that is decided one variant at a

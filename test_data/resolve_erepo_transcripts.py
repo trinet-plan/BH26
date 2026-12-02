@@ -4,8 +4,8 @@ test_data/resolve_erepo_transcripts.py
 One-time (re-runnable) data-preparation step for validating the 16
 automated Layer-1 criteria (acmg_pipeline.classification.AUTOMATED_CODES)
 against test_data/full_criteria_ground_truth.py's 64 ERepo/democase-derived
-variants - NOT just the 4 demo-data cases test_automated_criteria_ground_
-truth.py already covers.
+variants - NOT just the 4 demo-data cases tests/test_demo_pipeline.py
+already covers.
 
 [The problem this solves]
   full_criteria_ground_truth.py only carries (gene, hgvsc) - no RefSeq

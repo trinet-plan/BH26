@@ -4,7 +4,7 @@ run_automated_validation_64.py
 Validates the 16 automated Layer-1 criteria (acmg_pipeline.classification.
 AUTOMATED_CODES) against ALL 64 unique variants in test_data.
 full_criteria_ground_truth.py (ERepo + democase sourced) - not just the 4
-demo-data cases test_automated_criteria_ground_truth.py already covers.
+demo-data cases tests/test_demo_pipeline.py already covers.
 Companion to run_validation_64.py (the equivalent full-dataset validation
 for this project's own 3 literature codes).
 
@@ -52,7 +52,7 @@ for this project's own 3 literature codes).
   cache/ convention as fulltext_cache.py's PubMed cache) - every
   subsequent run of this exact 64-variant set replays from that cache with
   zero network calls, exactly as verified for the demo-data comparison
-  (see test_automated_criteria_ground_truth.py's commit history / the
+  (see the retired test_automated_criteria_ground_truth.py's commit history / the
   online-vs-offline check discussed with the user 2026-09-17).
 
 [Comparison scope and method]
@@ -64,9 +64,7 @@ for this project's own 3 literature codes).
   script compares both directions: does the engine's met/not_met status
   agree with the ground truth's status, for every (gene, hgvsc, code) pair
   where both exist. Report only - not a pass/fail gate, matching every
-  other ground-truth comparison in this project (see test_full_criteria_
-  ground_truth.py and test_automated_criteria_ground_truth.py's own
-  docstrings for why).
+  other ground-truth comparison in this project.
 """
 
 from __future__ import annotations

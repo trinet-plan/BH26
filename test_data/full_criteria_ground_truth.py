@@ -17,8 +17,7 @@ here. It exists for two purposes:
      new implementation against.
   2. Test data for acmg_pipeline.classification.classify() itself, to see
      how the full 28-code picture compares against each variant's real,
-     already-known overall classification (see test_full_criteria_ground_
-     truth.py) - useful even though this project only ever supplies 3 of
+     already-known overall classification (see run_integrated_validation_64.py) - useful even though this project only ever supplies 3 of
      the 28 codes' worth of real evidence today.
 
 [Data sources]

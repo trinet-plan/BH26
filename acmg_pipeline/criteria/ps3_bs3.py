@@ -4,7 +4,7 @@ PS3 / BS3 judgment logic (prompt design + structured output + human-curator hint
 
 [Role in the pipeline]
   This is the downstream logic that actually reads the paper text and judges
-  direction (damaging/normal) for variants that ps3_bs3_ps4_gate.py's variant
+  direction (damaging/normal) for variants that gate.py's variant
   matching gate flagged with should_run_pipeline=True (i.e., not yet curated in
   ClinGen, or curated but this specific criterion code was not evaluated).
 
@@ -386,7 +386,7 @@ def generate_curator_hints(
     # whether BS3 itself is inapplicable for that VCEP, are both properties
     # of the VCEP+criterion pair, not of any individual experiment -
     # check_approved_assay() returns NO_SPEC_AVAILABLE / BS3_NOT_APPLICABLE
-    # before it ever looks at assay_description (see ps3_bs3_ps4_gate.py),
+    # before it ever looks at assay_description (see gate.py),
     # so probing with an empty description here reliably predicts both
     # cases without looking at any real experiment. Checking these two
     # up front - instead of inside the per-experiment loop below - avoids

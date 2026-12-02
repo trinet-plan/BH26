@@ -17,7 +17,7 @@ per the user's explicit direction (2026-09-17): "pipelineと繋げて。テス�
   (VA-Spec conversion).
 
 [The points-to-Strength mapping follows the paper's own Table 4]
-  evaluator.py's DIAGNOSTIC_YIELD_POINT_TABLE and pp4_pp1_bs4.py's
+  pp4_points.py's DIAGNOSTIC_YIELD_POINT_TABLE and pp4_pp1_bs4.py's
   segregation scoring both produce points on the same Tavtigian-compatible
   scale acmg_pipeline.classification already uses (1/2/4/8 = Supporting/
   Moderate/Strong/Very_Strong). to_criterion_evidence() (below) calls
@@ -121,7 +121,7 @@ async def _build_reference_from_literature(
 
     [locus_model is approximated from yield alone - a known, documented
      simplification (2026-09-18)]
-      evaluator.py's high_yield_homogeneous check (which suppresses PP1 so
+      pp4_points.py's high_yield_homogeneous check (which suppresses PP1 so
       it isn't double-counted with a locus-homogeneous, high-yield PP4 -
       the paper's own central CTNS/cystinosis argument) requires
       reference.locus_model == "homogeneous". A live literature search has
@@ -139,7 +139,7 @@ async def _build_reference_from_literature(
       docstring). Per the user's explicit direction (2026-09-18), this
       project instead approximates: yield alone already implies the
       homogeneity treatment when it exceeds the same 90% threshold
-      evaluator.py's high_yield_homogeneous check already uses.
+      pp4_points.py's high_yield_homogeneous check already uses.
       This approximation's real-world impact is bounded: every yield that
       can trigger it (>90%) already independently saturates PP4's own
       +5.0 cap on its own (Table 2 reaches +5.0 at just 81.6% yield), so

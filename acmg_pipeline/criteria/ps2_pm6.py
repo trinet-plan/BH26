@@ -3,12 +3,11 @@ ps2_pm6.py
 
 Real, rule-based evaluator for PS2 ("de novo, both parentage confirmed, no
 family history") and PM6 ("assumed de novo, parentage not confirmed") - the
-"PS2/PM6's de-novo rule" call site pipeline.py's own comments (search_
-candidate_pmids()'s docstring, evaluate_variant_evidence_lines()'s call
-site) already anticipated as "not-yet-wired", per acmg_pipeline.criteria.
-stubs.py's own instructions for replacing a stub: "build a module shaped
-like ps4.py or segregation.py, then register it in registry.py in place of
-the stub."
+"PS2/PM6's de-novo rule" call site literature.py's own comments (above
+resolve_pmids_for_variant()) already anticipated as "not-yet-wired", per
+acmg_pipeline.criteria.stubs.py's own instructions for replacing a stub:
+"build a module shaped like ps4.py or segregation.py, then register it in
+registry.py in place of the stub."
 
 Unlike ps3_bs3/ps4/segregation, this needs no literature search or LLM
 call at all: acmg_pipeline.clinical_note.ClinicalNoteExtraction.de_novo

@@ -4,7 +4,7 @@ the Evidence Aggregator paper's (Twede et al. 2025, bioRxiv 2025.03.10.642480)
 practice of categorizing disagreements by root cause rather than treating
 every "not_clear" the same way.
 
-Parses run_integrated_validation_*.py / run_all_demo_variants.py console
+Parses run_integrated_validation_*.py console
 logs (the "--- PMID:X ---" / "[Full text] ..." / "LLM's raw judgment:
 direction = ..." / "Rationale: ..." block format used throughout this
 project) and buckets every not_clear judgment by why the LLM declined,
