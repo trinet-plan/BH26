@@ -19,7 +19,7 @@ from pathlib import Path
 
 from mcp import ClientSession
 
-from acmg_pipeline.gate import ERepoClient
+from acmg_pipeline.gate import ERepoClient, SharedERepoLookup
 from acmg_pipeline.export import (
     build_automated_evidence_line,
     build_evidence_line,
@@ -340,6 +340,10 @@ async def evaluate_selected_criteria(
             f"criteria {literature_subset} require the literature workflow "
             "(mcp + erepo_client), but none were provided"
         )
+    if erepo_client is not None:
+        # The literature stage and the PP1/BS4/PP4 engine both look this variant up in ERepo;
+        # one request answers both.
+        erepo_client = SharedERepoLookup(erepo_client)
 
     with _stage_timer(f"all stages ({len(criteria)} criteria)"):
         resolver = None

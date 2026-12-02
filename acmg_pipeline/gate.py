@@ -44,6 +44,7 @@ from acmg_pipeline.literature_common import MatchStatus
 from acmg_pipeline.constants import CriterionStatus
 
 import re
+import threading
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Optional
@@ -292,6 +293,35 @@ class OfflineERepoClient(ERepoClient):
                 raw=interp,
             )
         return ERepoLookupResult(found_in_erepo=False)
+
+
+class SharedERepoLookup:
+    """An ERepo client that asks ERepo once per (gene, hgvs) and hands every caller that answer.
+
+    One job looks its variant up twice - the literature stage for PMIDs, the PP1/BS4/PP4
+    engine for preferred papers - and the two run at the same time in worker threads. Wrap
+    the job's client in one of these and the second lookup waits for the first and gets
+    the same result. A failure is shared too, so each caller still handles an unreachable
+    ERepo exactly as it did when it asked on its own.
+    """
+
+    def __init__(self, client) -> None:
+        self._client = client
+        self._lock = threading.Lock()
+        self._answers: dict[tuple[str, str], tuple[ERepoLookupResult | None, Exception | None]] = {}
+
+    def lookup(self, gene: str, hgvs: str) -> ERepoLookupResult:
+        with self._lock:
+            key = (gene, hgvs)
+            if key not in self._answers:
+                try:
+                    self._answers[key] = (self._client.lookup(gene, hgvs), None)
+                except Exception as error:
+                    self._answers[key] = (None, error)
+            result, error = self._answers[key]
+        if error is not None:
+            raise error
+        return result
 
 
 class CsvBackedERepoClient(ERepoClient):

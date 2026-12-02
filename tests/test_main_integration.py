@@ -111,6 +111,54 @@ def test_literature_search_uses_clinical_note_diagnosis_not_vcf_disease():
         mcp, erepo, "GENE1", "c.1A>G", "p.Lys1Arg", "right clinical diagnosis")
 
 
+def test_one_job_asks_erepo_once_for_literature_and_the_pp1_engine():
+    from acmg_pipeline.gate import ERepoLookupResult
+    from acmg_pipeline.pipeline import evaluate_selected_criteria
+
+    class CountingERepo:
+        calls = 0
+
+        def lookup(self, gene, hgvs):
+            self.calls += 1
+            return ERepoLookupResult(found_in_erepo=True, evidence_pmids=["11", "22"])
+
+    erepo = CountingERepo()
+    variant = make_variant({"GENE": "GENE1", "HGVSC": "c.1A>G", "HGVSP": "p.Lys1Arg"},
+                           pos=100, id="case-1")
+    search = AsyncMock(return_value=LiteratureSegregationResult(found=False))
+    with (
+        patch("acmg_pipeline.literature.judge_single_paper", new=AsyncMock(return_value=None)),
+        patch("acmg_pipeline.pp1_segregation_search.search_family_segregation", new=search),
+        patch.dict("acmg_pipeline.export._CODE_CURATOR_INFO_FETCHERS", {}, clear=True),
+        patch("acmg_pipeline.export.reference_links.reference_urls_for_criterion",
+              side_effect=lambda code, _variant: []),
+    ):
+        asyncio.run(evaluate_selected_criteria(
+            variant, ClinicalNoteExtraction(), ("PS3", "PP1"),
+            automated_config={}, mcp=object(), erepo_client=erepo))
+
+    assert erepo.calls == 1
+    assert search.await_args.kwargs["preferred_pmids"] == ("11", "22")
+
+
+def test_a_shared_erepo_failure_reaches_every_caller():
+    from acmg_pipeline.gate import SharedERepoLookup
+
+    class Down:
+        calls = 0
+
+        def lookup(self, gene, hgvs):
+            self.calls += 1
+            raise RuntimeError("ERepo unreachable")
+
+    down = Down()
+    shared = SharedERepoLookup(down)
+    for _ in range(2):
+        with pytest.raises(RuntimeError, match="unreachable"):
+            shared.lookup("GENE1", "c.1A>G")
+    assert down.calls == 1
+
+
 def test_pp1_reference_is_attached_to_real_literature_line():
     variant = make_variant({"GENE": "MYH7", "HGVSC": "c.2155C>T"},
                            chrom="14", pos=23883114, ref="G", alt="A", id="case-pp1")
