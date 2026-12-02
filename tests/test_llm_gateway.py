@@ -103,6 +103,16 @@ def test_each_event_loop_gets_its_own_limit_and_client(llm):
     assert llm.max_in_flight == 1
 
 
+def test_stats_separate_waiting_for_a_slot_from_the_request(llm):
+    """With one slot, the second of two calls waits about one call's time and then takes
+    about one call's time; logging the sum as the request time read as a slow model."""
+    llm.handler = _slow(0.2)
+    (_, first), (_, second) = asyncio.run(_ask_many(2))
+    waits = sorted([first["wait_sec"], second["wait_sec"]])
+    assert waits[0] < 0.1 and waits[1] >= 0.15
+    assert all(0.15 <= s["elapsed_sec"] < 0.35 for s in (first, second))
+
+
 # -- timeout and retries ---------------------------------------------------------
 
 def test_waiting_for_a_slot_does_not_count_against_the_timeout(llm, monkeypatch):

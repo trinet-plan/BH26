@@ -724,7 +724,9 @@ async def _read_paper(
         return _PaperOutcome()
 
     cache_note = " [llm_cache hit - no LLM call made]" if stats.get("cache_hit") else ""
-    show(f"[LLM response] {stats['elapsed_sec']:.1f}s, "
+    wait = stats.get("wait_sec") or 0.0
+    wait_note = f" (after {wait:.1f}s waiting for an LLM slot)" if wait >= 0.5 else ""
+    show(f"[LLM response] {stats['elapsed_sec']:.1f}s{wait_note}, "
          f"prompt={stats['prompt_tokens']}tok, completion={stats['completion_tokens']}tok{cache_note}")
     log(f"--- Raw LLM JSON ---\n{json.dumps(raw_json, ensure_ascii=False, indent=2)}")
 

@@ -267,15 +267,26 @@ async def chat_completion(messages: list[dict], **options):
     retries of it) is in flight. The timeout is httpx2's, so it starts when the request
     is sent - after the slot is acquired - and a queued request never times out.
     """
+    response, _wait = await _complete(messages, **options)
+    return response
+
+
+async def _complete(messages: list[dict], **options):
+    """chat_completion(), plus how long the request waited for a free slot (seconds)."""
     state = _loop_state()
+    queued = time.perf_counter()
     async with state.semaphore:
+        wait = time.perf_counter() - queued
         client, model = state.client()
-        return await client.chat.completions.create(model=model, messages=messages, **options)
+        return await client.chat.completions.create(model=model, messages=messages, **options), wait
 
 
-def _stats(response, elapsed: float) -> dict:
+def _stats(response, elapsed: float, wait: float = 0.0) -> dict:
+    """`elapsed_sec` is the request itself; `wait_sec` the time spent queued for a slot
+    before it, which grows with how many calls run at once, not with the model's speed."""
     return {
         "elapsed_sec": elapsed,
+        "wait_sec": wait,
         "prompt_tokens": response.usage.prompt_tokens,
         "completion_tokens": response.usage.completion_tokens,
         "cache_hit": False,
@@ -288,11 +299,12 @@ async def chat_text(system: str, user: str) -> tuple[str, dict]:
     The text is the message content as sent ("" when there is none), not stripped.
     """
     t0 = time.perf_counter()
-    response = await chat_completion([
+    response, wait = await _complete([
         {"role": "system", "content": system},
         {"role": "user", "content": user},
     ])
-    return response.choices[0].message.content or "", _stats(response, time.perf_counter() - t0)
+    elapsed = time.perf_counter() - t0 - wait
+    return response.choices[0].message.content or "", _stats(response, elapsed, wait)
 
 
 async def chat_json(
@@ -318,7 +330,9 @@ async def chat_json(
     cached = cache.get((model, user)) if cache is not None else None
     if cached is not None:
         parsed, stats = cached
-        return parsed, {**stats, "elapsed_sec": 0.0, "cache_hit": True}
+        # A hit neither waited nor ran: drop the stored call's wait along with its time.
+        hit = {key: value for key, value in stats.items() if key != "wait_sec"}
+        return parsed, {**hit, "elapsed_sec": 0.0, "cache_hit": True}
     text, stats = await chat_text(system, user)
     parsed = parse(text)
     if cache is not None:
