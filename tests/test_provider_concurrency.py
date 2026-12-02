@@ -129,7 +129,7 @@ class _Resolver(ProviderEvidenceResolver):
     def _add_disease_matching(self, annotation, identity, resolved):
         self.disease_matching_saw = [r["step"] for r in resolved.records if "step" in r]
         resolved.records.append({"step": "_add_disease_matching"})
-        resolved.note("shared", use_restriction="X", count=1, items=["_add_disease_matching"])
+        resolved.note("shared", use_restriction="X", genes_queried=1, items=["_add_disease_matching"])
 
 
 def _stub(name, position):
@@ -140,7 +140,7 @@ def _stub(name, position):
         out.records.append({"step": name})
         out.failures.append({"provider": name, "error": "e"})
         # Notes for one provider merge with each other; the merge must see them in step order.
-        out.note("shared", use_restriction="X", count=1, items=[name])
+        out.note("shared", use_restriction="X", genes_queried=1, items=[name])
     return step
 
 
@@ -157,7 +157,7 @@ def test_steps_run_concurrently_and_merge_in_step_order(monkeypatch):
     assert [r.get("step") for r in resolved.records] == [None, *order]
     assert [f["provider"] for f in resolved.failures] == _Resolver.STEPS
     assert resolved.manifest == [{"provider": "shared", "evidence": 0, "use_restriction": "X",
-                                  "errors": [], "count": 13, "items": order}]
+                                  "errors": [], "genes_queried": 13, "items": order}]
     # Disease matching saw exactly the steps listed before it.
     assert resolver.disease_matching_saw == _Resolver.STEPS[:6]
     assert len(resolver.threads) > 1

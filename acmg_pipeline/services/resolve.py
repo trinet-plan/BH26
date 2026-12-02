@@ -146,18 +146,10 @@ class ResolvedEvidence:
                          if item["provider"] == provider), None)
         if existing is None:
             self.manifest.append(entry)
-            return
-        # One resolver instance answers many variants on the batch path, and a manifest that
-        # reported only the last of them would understate what ran.
-        existing["evidence"] += entry["evidence"]
-        existing["errors"].extend(entry["errors"])
-        for key, value in details.items():
-            if isinstance(value, int) and isinstance(existing.get(key), int):
-                existing[key] += value
-            elif isinstance(value, list):
-                existing[key] = _extend_unique(existing.get(key) or [], value)
-            elif value is not None:
-                existing.setdefault(key, value)
+        else:
+            # One provider is noted several times in one resolve() (ClinVar: its record,
+            # then the PS1 and PM5 comparators); the entries merge as manifests do.
+            _merge_manifest_entry(existing, entry)
 
 
 class _StepEvidence(ResolvedEvidence):
@@ -204,13 +196,43 @@ def _extend_unique(existing, addition):
     return combined
 
 
+# The manifest fields that count something, and so add up when two entries for one provider
+# merge. Every other field states something about the provider - its version, its method,
+# what the evidence may be used for, the PM1 hotspot policy it counted under (window_aa,
+# min_pathogenic and max_benign are thresholds, not counts) - and keeps its first value.
+MANIFEST_COUNTERS = frozenset({
+    "evidence",
+    "queried_variants", "queried_accessions", "matched_records",
+    "ps1_comparator_searches", "ps1_comparator_evidence",
+    "pm5_residue_searches", "pm5_comparator_evidence",
+    "region_evidence", "genes_queried",
+    "conditions_queried", "lumping_scopes", "ancestries",
+})
+
+
+def _merge_manifest_entry(existing: dict, entry: dict) -> None:
+    """Merge `entry` into `existing`, an earlier manifest entry for the same provider.
+
+    Counters (MANIFEST_COUNTERS) add up, lists - errors among them - are unioned in order,
+    and everything else keeps the value it was first given.
+    """
+    for key, value in entry.items():
+        if key == "provider":
+            continue
+        if isinstance(value, list):
+            existing[key] = _extend_unique(existing.get(key) or [], value)
+        elif key in MANIFEST_COUNTERS:
+            existing[key] = (existing.get(key) or 0) + value
+        else:
+            existing.setdefault(key, value)
+
+
 def merge_manifests(manifests):
     """Combine per-variant provider manifests into one run-level manifest.
 
     A resolver answers one variant at a time, so a batch produces one manifest per variant
-    and reporting only the last would understate what ran. Counts add up, lists are unioned,
-    and the constants each provider states about itself - its version, its method, what the
-    evidence may be used for - are kept as they are.
+    and reporting only the last would understate what ran. The entries merge by
+    _merge_manifest_entry(), the same rule ResolvedEvidence.note() uses within one variant.
     """
     combined = {}
     for manifest in manifests:
@@ -219,16 +241,8 @@ def merge_manifests(manifests):
             if existing is None:
                 combined[entry["provider"]] = {**entry,
                                                "errors": list(entry.get("errors") or [])}
-                continue
-            for key, value in entry.items():
-                if key == "provider":
-                    continue
-                if isinstance(value, bool) or not isinstance(value, (int, list)):
-                    existing.setdefault(key, value)
-                elif isinstance(value, list):
-                    existing[key] = _extend_unique(existing.get(key) or [], value)
-                else:
-                    existing[key] = (existing.get(key) or 0) + value
+            else:
+                _merge_manifest_entry(existing, entry)
     return list(combined.values())
 
 
