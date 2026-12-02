@@ -49,10 +49,11 @@ from __future__ import annotations
 import hashlib
 from urllib.parse import quote
 
+from acmg_pipeline.constants import CANONICAL_SPLICE_CONSEQUENCES
+
 RULE_SOURCE = "ClinGen PVS1 2018"
 METHOD = "clingen_pvs1_2018_nmd_exon_rule"
 TRUNCATING = {"stop_gained", "frameshift_variant"}
-CANONICAL_SPLICE = {"splice_donor_variant", "splice_acceptor_variant"}
 
 
 def parse_exon(value):
@@ -75,7 +76,7 @@ def _is_decidable(item):
     terms = set(item.get("consequence_terms") or [])
     if terms & TRUNCATING:
         return bool(parse_exon(item.get("exon")))
-    if terms & CANONICAL_SPLICE:
+    if terms & CANONICAL_SPLICE_CONSEQUENCES:
         return bool(parse_exon(item.get("intron")))
     return False
 

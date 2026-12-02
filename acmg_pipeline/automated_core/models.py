@@ -37,6 +37,11 @@ class Variant:
     def key(self):
         return f"{self.assembly}:{self.chrom}:{self.pos}:{self.ref}:{self.alt}"
 
+    @property
+    def dash_key(self):
+        """CHROM-POS-REF-ALT, the variant ID gnomAD and TogoVar address a variant by."""
+        return f"{self.chrom}-{self.pos}-{self.ref}-{self.alt}"
+
     def to_dict(self):
         return asdict(self)
 

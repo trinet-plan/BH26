@@ -181,5 +181,5 @@ class TogoVarProvider:
     @staticmethod
     def _evidence_id(variant, tgv_id, dataset):
         """Use TogoVar's exact coordinate URL when its opaque ID is absent."""
-        identifier = tgv_id or f"{variant.chrom}-{variant.pos}-{variant.ref}-{variant.alt}"
+        identifier = tgv_id or variant.dash_key
         return f"https://grch38.togovar.org/variant/{identifier}#frequency:{dataset}"

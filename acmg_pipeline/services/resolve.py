@@ -60,6 +60,7 @@ from datetime import datetime, timezone
 
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.concurrency import provider_concurrency
+from acmg_pipeline.constants import CANONICAL_SPLICE_CONSEQUENCES
 from acmg_pipeline.providers.clinvar import (
     VCV, ClinVarComparatorProvider, ClinVarHotspotProvider, ClinVarProvider,
 )
@@ -893,11 +894,6 @@ class ProviderEvidenceResolver:
             return
         resolved.records.extend(drafts)
 
-    # Same set acmg_pipeline.criteria.pvs1.CANONICAL_SPLICE names - duplicated rather than
-    # imported to keep this module decoupled from criteria internals, the same way it never
-    # imports from pvs1.py for anything else.
-    _CANONICAL_SPLICE_CONSEQUENCES = frozenset({"splice_donor_variant", "splice_acceptor_variant"})
-
     def _add_splice_default(self, annotation, variant, resolved):
         """PVS1's SP01/SP02 default first-pass answer for canonical splice variants.
 
@@ -909,7 +905,7 @@ class ProviderEvidenceResolver:
         """
         if not self._with_splice_default or annotation is None:
             return
-        if not (set(annotation.get("consequences") or []) & self._CANONICAL_SPLICE_CONSEQUENCES):
+        if not (set(annotation.get("consequences") or []) & CANONICAL_SPLICE_CONSEQUENCES):
             return
         try:
             provider = SpliceDefaultProvider(self._splice_default_policy_version)
@@ -989,7 +985,7 @@ class ProviderEvidenceResolver:
         # is reached from both V01=TRUNCATING and SP02=disrupted, and NF02 asks the same
         # NMD question either way (it is about position, not the original consequence type).
         consequences = set(annotation.get("consequences") or [])
-        truncating = bool(consequences & (NMD_TRUNCATING | self._CANONICAL_SPLICE_CONSEQUENCES))
+        truncating = bool(consequences & (NMD_TRUNCATING | CANONICAL_SPLICE_CONSEQUENCES))
         release = self._ensembl_release or self._ensembl_provider().release
 
         exon = None

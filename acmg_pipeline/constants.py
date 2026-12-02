@@ -12,6 +12,10 @@ PATHOGENIC_CODES = (
 BENIGN_CODES = ("BA1", "BS1", "BS2", "BS3", "BS4", "BP1", "BP2", "BP3", "BP4", "BP5", "BP6", "BP7")
 ALL_ACMG_CODES = PATHOGENIC_CODES + BENIGN_CODES
 
+# The VEP consequence terms of a canonical (+/-1,2) splice-site change: PVS1's
+# splice branch, the NMD rule and the splice-default provider all key on them.
+CANONICAL_SPLICE_CONSEQUENCES = frozenset({"splice_donor_variant", "splice_acceptor_variant"})
+
 # The literature workflow deliberately owns only these four criteria. The
 # remaining historical literature criteria remain explicit UNKNOWN stubs.
 # BP5 ("alternate molecular basis") joined 2026-09-22 via

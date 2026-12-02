@@ -9,7 +9,7 @@ from copy import deepcopy
 
 from acmg_pipeline.automated_core.interface import criterion_input
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.constants import CriterionStatus
+from acmg_pipeline.constants import CANONICAL_SPLICE_CONSEQUENCES, CriterionStatus
 from acmg_pipeline.criteria.rule_support import (
     annotation_context, condition_scope, normalize_inheritance, ontology_related,
     described_result as result, resolved_condition, reviewed_or_automated,
@@ -37,7 +37,6 @@ def _region_relevance_review(region):
 
 
 TRUNCATING = {"stop_gained": "STOP_GAINED", "frameshift_variant": "FRAMESHIFT"}
-CANONICAL_SPLICE = {"splice_donor_variant", "splice_acceptor_variant"}
 OTHER_LOF = {"transcript_ablation"}
 
 
@@ -829,7 +828,7 @@ def _evaluate_input(input_data, services, config):
     confirmed_rna = rna if rna and rna.get("lof_effect_confirmed") is True else None
     if consequences & set(TRUNCATING):
         variant_type = next(TRUNCATING[item] for item in TRUNCATING if item in consequences)
-    elif consequences & CANONICAL_SPLICE:
+    elif consequences & CANONICAL_SPLICE_CONSEQUENCES:
         variant_type = "CANONICAL_SPLICE"
     elif "start_lost" in consequences:
         variant_type = "START_LOST"

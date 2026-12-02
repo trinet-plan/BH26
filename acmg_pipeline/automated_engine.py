@@ -4,7 +4,7 @@ from importlib import import_module
 from types import SimpleNamespace
 
 from acmg_pipeline.automated_core.interface import criterion_input, inputs_from_prepared_record
-from acmg_pipeline.automated_core.models import CRITERIA, Variant
+from acmg_pipeline.automated_core.models import CRITERIA
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.providers.local import LocalPopulationProvider
 from acmg_pipeline.services.evidence import EvidenceService
@@ -36,8 +36,9 @@ def make_services(evidence, population_providers=None, *, failures=None):
 
 
 def evaluate_record(variant_record, clinical_note, services, config, criteria=CRITERIA):
-    input_data = criterion_input(variant_record, clinical_note)
-    Variant(**input_data["variant"])
+    # Refuses an unusable variant or note before any criterion runs; each criterion
+    # builds its own view, since tests call criteria with these same two objects.
+    criterion_input(variant_record, clinical_note)
     if len(criteria) != len(set(criteria)) or any(code not in CRITERIA for code in criteria):
         raise ValueError("Criteria must be unique supported codes")
     results = [import_module(f"acmg_pipeline.criteria.{code.lower()}").evaluate(

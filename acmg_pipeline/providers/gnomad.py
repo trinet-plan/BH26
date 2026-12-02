@@ -27,7 +27,7 @@ class GnomadProvider:
         self.release = release
 
     def get_frequency(self, variant, context=None):
-        variant_id = f"{variant.chrom}-{variant.pos}-{variant.ref}-{variant.alt}"
+        variant_id = variant.dash_key
         response = self.client.fetch(
             "https://gnomad.broadinstitute.org/api",
             data={"query": QUERY, "variables": {"variantId": variant_id,
@@ -49,7 +49,7 @@ class GnomadProvider:
             alias = f"v{index}"
             variable = f"variantId{index}"
             declarations.append(f"${variable}: String!")
-            variables[variable] = self._variant_id(variant)
+            variables[variable] = variant.dash_key
             fields.append(
                 f"{alias}: variant(variantId: ${variable}, dataset: $dataset) {{{selection}}}"
             )
@@ -84,7 +84,7 @@ class GnomadProvider:
             raise ValueError("gnomAD query failed")
         if field_errors:
             raise ValueError("Partial gnomAD response")
-        variant_id = self._variant_id(variant)
+        variant_id = variant.dash_key
         returned = (str(remote.get("chrom")), remote.get("pos"), remote.get("ref"),
                     remote.get("alt"), remote.get("reference_genome"))
         if returned != (variant.chrom, variant.pos, variant.ref, variant.alt, "GRCh38"):
@@ -118,10 +118,6 @@ class GnomadProvider:
                                                 filters, variant_flags, response["retrieved_at"]))
         return output or None
 
-    @staticmethod
-    def _variant_id(variant):
-        return f"{variant.chrom}-{variant.pos}-{variant.ref}-{variant.alt}"
-
     def _observation(self, variant, callset, population, values, filters, flags, retrieved_at):
         ac, an = values.get("ac"), values.get("an")
         if not isinstance(ac, int) or isinstance(ac, bool) or not isinstance(an, int) or an <= 0:
@@ -131,7 +127,7 @@ class GnomadProvider:
         if supplied_af is not None and abs(Decimal(str(supplied_af)) - computed_af) > Decimal("0.000001"):
             raise ValueError("Inconsistent gnomAD AC/AN/AF")
         quality = "PASS" if not filters and not flags else "FILTERED"
-        variant_id = f"{variant.chrom}-{variant.pos}-{variant.ref}-{variant.alt}"
+        variant_id = variant.dash_key
         # homozygote_count/hemizygote_count (BS2's own signal - added 2026-09-25, unused by
         # BA1/BS1/PM2) are read the same way AC/AN are: an int when gnomAD reports one, and
         # left absent (None) rather than coerced to 0 when the field is missing, so BS2 can
