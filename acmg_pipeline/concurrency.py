@@ -18,9 +18,9 @@ How the pipeline runs independent work at the same time, in one place.
     Everything below may start as many tasks as it likes; only that many requests are ever
     in flight, across every job on the loop.
   * PubMed MCP requests: at most ACMG_MCP_CONCURRENCY (default 4) in flight per session
-    (pipeline.call_tool_safe). Each job and each literature search opens its own session;
+    (pubmed.call_tool_safe). Each job and each literature search opens its own session;
     one session is never shared across jobs or variants - sharing one broke the transport at
-    5 concurrent variants (see pipeline._fetch_full_text_uncached).
+    5 concurrent variants (see pubmed._fetch_full_text_uncached).
   * Provider steps (services/resolve.py): at most ACMG_PROVIDER_CONCURRENCY (default 8)
     threads per resolve() call, and CachedHttpClient keeps its own per-host spacing.
 

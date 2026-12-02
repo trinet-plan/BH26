@@ -60,7 +60,7 @@ from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.llm_cache import DiskBackedLLMCache
 from test_data.full_criteria_ground_truth import GROUND_TRUTH, GroundTruthEntry
 
-import acmg_pipeline.pipeline as pl
+from acmg_pipeline import literature, pubmed, run_log
 from scripts.literature_demo import parse_ground_truth, score_direction
 
 
@@ -92,11 +92,11 @@ async def main() -> None:
     full_text_cache = DiskBackedFullTextCache(
         args.cache_dir, max_files=args.cache_max_files, evict_batch=args.cache_evict_batch,
     )
-    pl.show(f"[cache] {args.cache_dir} ({len(full_text_cache)} entrie(s) already cached, "
+    run_log.show(f"[cache] {args.cache_dir} ({len(full_text_cache)} entrie(s) already cached, "
             f"max_files={args.cache_max_files}, evict_batch={args.cache_evict_batch})")
     llm_cache = None if args.no_llm_cache else DiskBackedLLMCache(args.llm_cache_dir)
     if llm_cache is not None:
-        pl.show(f"[cache] {args.llm_cache_dir} ({len(llm_cache)} LLM judgment(s) already cached)")
+        run_log.show(f"[cache] {args.llm_cache_dir} ({len(llm_cache)} LLM judgment(s) already cached)")
 
     by_variant = _variant_criterion_pairs()
     variant_keys = list(by_variant.keys())
@@ -104,11 +104,11 @@ async def main() -> None:
         variant_keys = variant_keys[: args.limit]
 
     total_pairs = sum(len(by_variant[k]) for k in variant_keys)
-    pl.show(f"[run_validation_64] {len(variant_keys)} variant(s), {total_pairs} (variant, criterion) pair(s)")
+    run_log.show(f"[run_validation_64] {len(variant_keys)} variant(s), {total_pairs} (variant, criterion) pair(s)")
 
     async with AsyncExitStack() as stack:
-        mcp = await pl.connect_pubmed(stack)
-        pl.show("[MCP] Connected to PubMed")
+        mcp = await pubmed.connect_pubmed(stack)
+        run_log.show("[MCP] Connected to PubMed")
         erepo_client = ERepoClient()
 
         tally = {"match": 0, "mismatch": 0, "reserved": 0}
@@ -130,18 +130,18 @@ async def main() -> None:
             # "novel variant" queries, not the disease-keyword one - a real
             # but accepted degradation given what this script's own data
             # source (test_data/full_criteria_ground_truth.py) carries.
-            pmids, _pmid_source = await pl.resolve_pmids_for_variant(mcp, erepo_client, gene, hgvsc, hgvsp)
+            pmids, _pmid_source = await literature.resolve_pmids_for_variant(mcp, erepo_client, gene, hgvsc, hgvsp)
             if not pmids:
-                pl.show("  -> No PMIDs from ERepo or PubMed search; skipping this variant entirely")
+                run_log.show("  -> No PMIDs from ERepo or PubMed search; skipping this variant entirely")
                 continue
 
             for e in entries:
                 pair_i += 1
-                pl.show(f"\n### Pair {pair_i}/{total_pairs}: {gene} {hgvsc} / {e.criterion} ###")
-                engine = pl.ENGINE_BY_CRITERION[e.criterion]
+                run_log.show(f"\n### Pair {pair_i}/{total_pairs}: {gene} {hgvsc} / {e.criterion} ###")
+                engine = literature.ENGINE_BY_CRITERION[e.criterion]
                 ground_truth_str = _ground_truth_str(e)
 
-                aggregated = await pl.judge_variant(
+                aggregated = await literature.judge_variant(
                     engine, mcp, pmids=pmids, gene=gene, hgvsc=hgvsc, hgvsp=hgvsp,
                     equivalents=equivalents, vcep_name=None, criterion=e.criterion,
                     ground_truth=ground_truth_str, full_text_cache=full_text_cache,
@@ -157,15 +157,15 @@ async def main() -> None:
                         f"LLM direction={direction.value}"
                     )
 
-        pl.show(f"\n{'='*70}\n[Final tally over {sum(tally.values())} pair(s)]\n{'='*70}")
-        pl.show(f"match={tally['match']}  mismatch={tally['mismatch']}  reserved(not_clear)={tally['reserved']}")
+        run_log.show(f"\n{'='*70}\n[Final tally over {sum(tally.values())} pair(s)]\n{'='*70}")
+        run_log.show(f"match={tally['match']}  mismatch={tally['mismatch']}  reserved(not_clear)={tally['reserved']}")
         committed = tally["match"] + tally["mismatch"]
         if committed:
-            pl.show(f"Accuracy among committed judgments: {tally['match']}/{committed} = {tally['match']/committed:.1%}")
+            run_log.show(f"Accuracy among committed judgments: {tally['match']}/{committed} = {tally['match']/committed:.1%}")
         if mismatches:
-            pl.show("\nMismatches:")
+            run_log.show("\nMismatches:")
             for m in mismatches:
-                pl.show(f"  - {m}")
+                run_log.show(f"  - {m}")
 
 
 if __name__ == "__main__":

@@ -34,13 +34,13 @@ from acmg_pipeline.classification import (  # noqa: E402
 from acmg_pipeline.criteria import stubs  # noqa: E402
 from acmg_pipeline.export import build_evidence_line  # noqa: E402
 from acmg_pipeline.gate import ERepoClient  # noqa: E402
-from acmg_pipeline.pipeline import (  # noqa: E402
+from acmg_pipeline.literature import (  # noqa: E402
     ENGINE_BY_CRITERION,
-    connect_pubmed,
     judge_variant,
     judge_variant_from_structured_input,
-    show,
 )
+from acmg_pipeline.pubmed import connect_pubmed  # noqa: E402
+from acmg_pipeline.run_log import show  # noqa: E402
 
 VA_SPEC_OUTPUT_DIR = Path("va_spec_output")
 

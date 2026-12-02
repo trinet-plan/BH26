@@ -140,12 +140,12 @@ class BP5PipelineWiringTests(unittest.TestCase):
         self.assertIn("BP5", LITERATURE_CODES)
 
     def test_bp5_has_a_registered_engine(self):
-        from acmg_pipeline.pipeline import ENGINE_BY_CRITERION, BP5_ENGINE
+        from acmg_pipeline.literature import ENGINE_BY_CRITERION, BP5_ENGINE
         self.assertIs(ENGINE_BY_CRITERION["BP5"], BP5_ENGINE)
 
     def test_bp5_is_in_both_default_literature_criteria_tuples(self):
         import inspect
-        from acmg_pipeline.pipeline import (
+        from acmg_pipeline.literature import (
             judge_variant_from_shared_input, judge_variant_from_structured_input,
         )
         for fn in (judge_variant_from_shared_input, judge_variant_from_structured_input):

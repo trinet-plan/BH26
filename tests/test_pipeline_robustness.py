@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from mcp import types as mcp_types
 
-from acmg_pipeline import pipeline
+from acmg_pipeline import literature, pubmed, run_log
 from acmg_pipeline.atomic_write import oldest_first
 from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
 from acmg_pipeline.llm_cache import DiskBackedLLMCache
@@ -25,8 +25,8 @@ def _result(payload) -> mcp_types.CallToolResult:
 def quiet_log(monkeypatch, tmp_path):
     """show()/log() write to a temporary log file, not to logs/."""
     path = tmp_path / "run.log"
-    monkeypatch.setattr(pipeline, "_log_path", lambda: path)
-    monkeypatch.setattr(pipeline, "MCP_RATE_LIMIT_BACKOFF_SEC", 0.0)
+    monkeypatch.setattr(run_log, "_log_path", lambda: path)
+    monkeypatch.setattr(pubmed, "MCP_RATE_LIMIT_BACKOFF_SEC", 0.0)
     return path
 
 
@@ -61,7 +61,7 @@ METADATA = {"articles": [{"abstract": "the abstract"}]}
 
 def test_a_rate_limited_reply_is_waited_out_and_asked_again():
     mcp = FakeMCP({"search_articles": [THROTTLED, THROTTLED, {"pmids": ["7"]}]})
-    result = asyncio.run(pipeline.call_tool_safe(mcp, "search_articles", {"query": "x"}))
+    result = asyncio.run(pubmed.call_tool_safe(mcp, "search_articles", {"query": "x"}))
     assert json.loads(result.content[0].text) == {"pmids": ["7"]}
     assert mcp.calls == ["search_articles"] * 3
 
@@ -72,30 +72,30 @@ def test_it_waits_for_retry_after_plus_a_backoff(monkeypatch):
     async def fake_sleep(seconds):
         waits.append(seconds)
 
-    monkeypatch.setattr(pipeline, "MCP_RATE_LIMIT_BACKOFF_SEC", 0.5)
-    monkeypatch.setattr(pipeline.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(pubmed, "MCP_RATE_LIMIT_BACKOFF_SEC", 0.5)
+    monkeypatch.setattr(pubmed.asyncio, "sleep", fake_sleep)
     throttled = {**THROTTLED, "details": {"retryAfter": 2}}
     mcp = FakeMCP({"search_articles": [throttled, throttled, {"pmids": []}]})
-    asyncio.run(pipeline.call_tool_safe(mcp, "search_articles", {}))
+    asyncio.run(pubmed.call_tool_safe(mcp, "search_articles", {}))
     assert waits == [2.5, 3.0]
 
 
 def test_it_gives_up_after_the_last_retry(monkeypatch):
-    monkeypatch.setattr(pipeline, "MCP_RATE_LIMIT_RETRIES", 2)
+    monkeypatch.setattr(pubmed, "MCP_RATE_LIMIT_RETRIES", 2)
     mcp = FakeMCP({"search_articles": [THROTTLED]})
-    result = asyncio.run(pipeline.call_tool_safe(mcp, "search_articles", {}))
+    result = asyncio.run(pubmed.call_tool_safe(mcp, "search_articles", {}))
     assert json.loads(result.content[0].text)["code"] == "RATE_LIMIT_EXCEEDED"
     assert len(mcp.calls) == 3
 
 
 def test_only_the_throttle_reply_counts_as_one():
-    assert pipeline._rate_limit_retry_after(_result(THROTTLED)) == 0.0
-    assert pipeline._rate_limit_retry_after(_result({"pmids": []})) is None
-    assert pipeline._rate_limit_retry_after(_result("RATE_LIMIT_EXCEEDED but not JSON")) is None
+    assert pubmed._rate_limit_retry_after(_result(THROTTLED)) == 0.0
+    assert pubmed._rate_limit_retry_after(_result({"pmids": []})) is None
+    assert pubmed._rate_limit_retry_after(_result("RATE_LIMIT_EXCEEDED but not JSON")) is None
     # A paper that merely mentions the phrase is not a throttle reply.
     paper = {"articles": [{"full_text": "RATE_LIMIT_EXCEEDED " + "x" * 3000}]}
-    assert pipeline._rate_limit_retry_after(_result(paper)) is None
-    assert pipeline._rate_limit_retry_after(_result({**THROTTLED, "details": {}})) == 2.0
+    assert pubmed._rate_limit_retry_after(_result(paper)) is None
+    assert pubmed._rate_limit_retry_after(_result({**THROTTLED, "details": {}})) == 2.0
 
 
 def test_a_throttled_full_text_fetch_no_longer_falls_back_to_the_abstract():
@@ -104,7 +104,7 @@ def test_a_throttled_full_text_fetch_no_longer_falls_back_to_the_abstract():
         "get_full_text_article": [THROTTLED, ARTICLE],
         "get_article_metadata": [METADATA],
     })
-    text, note = asyncio.run(pipeline.fetch_full_text(mcp, "1"))
+    text, note = asyncio.run(pubmed.fetch_full_text(mcp, "1"))
     assert text == "the full text"
     assert note.startswith("Fetched from PubMed. PMCID=PMC1")
 
@@ -115,7 +115,7 @@ def test_the_abstract_request_is_finished_not_cancelled_when_the_full_text_wins(
     mcp = FakeMCP({"convert_article_ids": [PMC], "get_full_text_article": [ARTICLE],
                    "get_article_metadata": [METADATA]},
                   delays={"get_article_metadata": 0.1})
-    text, _note = asyncio.run(pipeline.fetch_full_text(mcp, "1"))
+    text, _note = asyncio.run(pubmed.fetch_full_text(mcp, "1"))
     assert text == "the full text"
     # Done before fetch_full_text returned, so its reply cannot land on a closed session.
     assert "get_article_metadata" in mcp.finished
@@ -126,7 +126,7 @@ def test_the_abstract_request_is_finished_when_the_fetch_fails():
                    "get_article_metadata": [METADATA]},
                   delays={"get_article_metadata": 0.05})
     with pytest.raises(RuntimeError, match="MCP down"):
-        asyncio.run(pipeline.fetch_full_text(mcp, "1"))
+        asyncio.run(pubmed.fetch_full_text(mcp, "1"))
     assert "get_article_metadata" in mcp.finished
 
 
@@ -134,12 +134,12 @@ def test_an_unused_failed_abstract_request_is_ignored():
     mcp = FakeMCP({"convert_article_ids": [PMC], "get_full_text_article": [ARTICLE],
                    "get_article_metadata": [RuntimeError("metadata down")]},
                   delays={"get_article_metadata": 0.05})
-    text, _note = asyncio.run(pipeline.fetch_full_text(mcp, "1"))
+    text, _note = asyncio.run(pubmed.fetch_full_text(mcp, "1"))
     assert text == "the full text"
 
 
 def test_a_hung_abstract_request_is_cancelled_after_the_time_limit(monkeypatch):
-    monkeypatch.setattr(pipeline, "DRAIN_TIMEOUT_SEC", 0.05)
+    monkeypatch.setattr(pubmed, "DRAIN_TIMEOUT_SEC", 0.05)
     mcp = FakeMCP({"convert_article_ids": [PMC], "get_full_text_article": [ARTICLE],
                    "get_article_metadata": [METADATA]},
                   delays={"get_article_metadata": 30})
@@ -147,7 +147,7 @@ def test_a_hung_abstract_request_is_cancelled_after_the_time_limit(monkeypatch):
     async def timed():
         loop = asyncio.get_running_loop()
         t0 = loop.time()
-        result = await pipeline.fetch_full_text(mcp, "1")
+        result = await pubmed.fetch_full_text(mcp, "1")
         return result, loop.time() - t0
 
     (text, _note), elapsed = asyncio.run(timed())
@@ -158,7 +158,7 @@ def test_a_hung_abstract_request_is_cancelled_after_the_time_limit(monkeypatch):
 
 def test_the_abstract_path_is_unchanged():
     mcp = FakeMCP({"convert_article_ids": [NO_PMC], "get_article_metadata": [METADATA]})
-    text, note = asyncio.run(pipeline.fetch_full_text(mcp, "1"))
+    text, note = asyncio.run(pubmed.fetch_full_text(mcp, "1"))
     assert text.startswith("[ABSTRACT ONLY") and text.endswith("the abstract")
     assert note.startswith("PMID:1 is not in PMC")
 
@@ -222,11 +222,11 @@ def _judge_two_papers_at_once(monkeypatch):
         await asyncio.sleep(delays[pmid])
         return None, f"no text for {pmid}"
 
-    monkeypatch.setattr(pipeline, "fetch_full_text", fetch)
+    monkeypatch.setattr(literature, "fetch_full_text", fetch)
 
     async def both():
         return await asyncio.gather(*[
-            pipeline.judge_single_paper(pipeline.PS3BS3_ENGINE, object(), pmid, "G", "c.1A>G",
+            literature.judge_single_paper(literature.PS3BS3_ENGINE, object(), pmid, "G", "c.1A>G",
                                         "p.Met1Val", ["M1V"], None, "PS3")
             for pmid in ("slow", "fast")
         ])
@@ -249,18 +249,18 @@ def test_a_papers_lines_are_printed_and_logged_as_one_block(monkeypatch, capsys,
 
 def test_a_failing_paper_still_writes_its_lines(monkeypatch, capsys):
     async def fetch(mcp, pmid, cache=None):
-        pipeline.show("about to fail")
+        run_log.show("about to fail")
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(pipeline, "fetch_full_text", fetch)
+    monkeypatch.setattr(literature, "fetch_full_text", fetch)
     with pytest.raises(RuntimeError):
-        asyncio.run(pipeline.judge_single_paper(pipeline.PS3BS3_ENGINE, object(), "9", "G", "c.1A>G",
+        asyncio.run(literature.judge_single_paper(literature.PS3BS3_ENGINE, object(), "9", "G", "c.1A>G",
                                                 "p.Met1Val", ["M1V"], None, "PS3"))
     assert capsys.readouterr().out == "\n--- PMID:9 [PS3] ---\nabout to fail\n"
 
 
 def test_outside_a_paper_lines_are_written_at_once(capsys, quiet_log):
-    pipeline.show("hello")
-    pipeline.log("only logged")
+    run_log.show("hello")
+    run_log.log("only logged")
     assert capsys.readouterr().out == "hello\n"
     assert quiet_log.read_text(encoding="utf-8") == "hello\nonly logged\n"

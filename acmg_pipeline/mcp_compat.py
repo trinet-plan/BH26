@@ -2,7 +2,7 @@
 
 Newer mcp releases name it streamable_http_client; older ones streamablehttp_client (no
 underscore). An ImportError on the newer name was observed in a user's environment, so
-both spellings are supported. The pipeline's PubMed connection (pipeline.connect_pubmed)
+both spellings are supported. The PubMed connection (pubmed.connect_pubmed)
 and the TogoMCP/OLS4 connections (hpo_mondo_extraction) both import it from here.
 """
 

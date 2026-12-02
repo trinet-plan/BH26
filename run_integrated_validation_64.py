@@ -68,6 +68,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import acmg_pipeline.automated_cli as automated_cli_module
 import acmg_pipeline.pipeline as pl
+from acmg_pipeline import pubmed, run_log
 from acmg_pipeline.automated_core.input import audit_vcf
 from acmg_pipeline.classification import ALL_ACMG_CODES, classification_to_dict, classify
 from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
@@ -206,7 +207,7 @@ async def main() -> None:
                 await asyncio.sleep(5)
                 erepo_lookup = erepo_client.lookup(gene, hgvsc)
         except Exception as exc:
-            pl.show(f"  -> ERROR looking up {gene} {hgvsc} in ERepo: {exc!r}")
+            run_log.show(f"  -> ERROR looking up {gene} {hgvsc} in ERepo: {exc!r}")
             return None, None, f"{gene} {hgvsc} (ERepo lookup error: {exc!r})"
 
         if erepo_lookup.condition_id:
@@ -246,7 +247,7 @@ async def main() -> None:
                 # come back UNKNOWN, same as the "not found" case already handles)
                 # rather than failing the variant outright, since the automated and
                 # PS3/BS3/PS4 evidence lines still do not depend on this.
-                pl.show(f"  -> Literature condition search failed for {gene} {hgvsc}: {exc!r}")
+                run_log.show(f"  -> Literature condition search failed for {gene} {hgvsc}: {exc!r}")
                 clinical_note = empty_clinical_note()
 
         # A fresh MCP connection for THIS variant alone, not the one shared across the
@@ -261,7 +262,7 @@ async def main() -> None:
         for attempt in (1, 2):
             try:
                 async with AsyncExitStack() as variant_stack:
-                    mcp = await pl.connect_pubmed(variant_stack)
+                    mcp = await pubmed.connect_pubmed(variant_stack)
                     lines = await pl.evaluate_variant_evidence_lines(
                         variant_from(gene, hgvsc, record_id, coord, entry), clinical_note,
                         automated_config=automated_config,
@@ -273,10 +274,10 @@ async def main() -> None:
                 raise
             except BaseException as exc:
                 if attempt == 1:
-                    pl.show(f"  -> ERROR evaluating {gene} {hgvsc}: {exc!r} - "
+                    run_log.show(f"  -> ERROR evaluating {gene} {hgvsc}: {exc!r} - "
                            f"retrying once on a fresh connection")
                     continue
-                pl.show(f"  -> ERROR evaluating {gene} {hgvsc} (after retry): {exc!r}")
+                run_log.show(f"  -> ERROR evaluating {gene} {hgvsc} (after retry): {exc!r}")
                 return clinical_note, None, f"{gene} {hgvsc} (error: {exc!r})"
 
     def variant_from(gene, hgvsc, record_id, coord, entry):
@@ -303,7 +304,7 @@ async def main() -> None:
             skipped.append(f"{gene} {hgvsc} (no resolved coordinates)")
             continue
 
-        pl.show(f"\n{'#'*70}\n# [{k}/{total_to_process}] {gene} {hgvsc}\n{'#'*70}")
+        run_log.show(f"\n{'#'*70}\n# [{k}/{total_to_process}] {gene} {hgvsc}\n{'#'*70}")
         gt_entries = entries_for(gene, hgvsc)
         outcomes = {e.variant_outcome for e in gt_entries if e.variant_outcome}
         if len(outcomes) != 1:
@@ -333,18 +334,18 @@ async def main() -> None:
         is_match = result.category.value == real_outcome
         match_n += is_match
         met_str = ", ".join(f"{e.code}({e.strength.value})" for e in result.met) or "(none)"
-        pl.show(f"\n[Integrated classify()] {gene} {hgvsc}: category={result.category.value} "
+        run_log.show(f"\n[Integrated classify()] {gene} {hgvsc}: category={result.category.value} "
                 f"(score={result.score}) vs. real={real_outcome} "
                 f"-> {'MATCH' if is_match else 'DIFFERS'}")
-        pl.show(f"  met: {met_str}")
+        run_log.show(f"  met: {met_str}")
 
-    pl.show(f"\n{'='*70}\n[run_integrated_validation_64] Summary\n{'='*70}")
-    pl.show(f"{compared_n} variant(s) compared; {match_n}/{compared_n} matched "
+    run_log.show(f"\n{'='*70}\n[run_integrated_validation_64] Summary\n{'='*70}")
+    run_log.show(f"{compared_n} variant(s) compared; {match_n}/{compared_n} matched "
             f"({match_n/compared_n:.1%})" if compared_n else "0 variant(s) compared")
     if skipped:
-        pl.show(f"\n{len(skipped)} variant(s) skipped:")
+        run_log.show(f"\n{len(skipped)} variant(s) skipped:")
         for s in skipped:
-            pl.show(f"  - {s}")
+            run_log.show(f"  - {s}")
 
 
 if __name__ == "__main__":

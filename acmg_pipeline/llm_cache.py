@@ -1,7 +1,7 @@
 """
 llm_cache.py
 
-Disk-backed cache for LLM judgment calls (acmg_pipeline.pipeline.
+Disk-backed cache for LLM judgment calls (acmg_pipeline.literature.
 call_llm_for_judgment()), modeled on fulltext_cache.DiskBackedFullTextCache -
 same dict-protocol shape (get/__contains__/__getitem__/__setitem__), same
 one-file-per-key persistence, same size-cap eviction.
@@ -20,7 +20,7 @@ one-file-per-key persistence, same size-cap eviction.
 
 [Why keying on (model, prompt) is safe here specifically]
   The LLM endpoint's temperature is left at its default (not 0 - see
-  pipeline.call_llm_for_judgment()), so two calls with an identical prompt
+  literature.call_llm_for_judgment()), so two calls with an identical prompt
   are not guaranteed to return byte-identical completions in general. This
   cache deliberately freezes ONE sampled answer per (model, prompt) pair,
   trading a small amount of sampling variance for reproducibility and

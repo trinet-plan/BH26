@@ -104,7 +104,7 @@ def test_ps3_and_bs3_make_one_llm_call_per_paper():
     import asyncio
     from unittest.mock import AsyncMock, patch
 
-    from acmg_pipeline import pipeline
+    from acmg_pipeline import literature
     from acmg_pipeline.clinical_note import ClinicalNoteExtraction
     from conftest import make_variant
 
@@ -125,12 +125,12 @@ def test_ps3_and_bs3_make_one_llm_call_per_paper():
     variant = make_variant({"GENE": "MYH7", "HGVSC": "c.1594T>C", "HGVSP": "p.Ser532Pro"},
                            chrom="14", ref="G")
     with (
-        patch.object(pipeline, "resolve_pmids_for_variant",
+        patch.object(literature, "resolve_pmids_for_variant",
                      new=AsyncMock(return_value=(list(texts), "erepo"))),
-        patch.object(pipeline, "fetch_full_text", new=fetch),
-        patch.object(pipeline, "call_llm_for_judgment", new=llm),
+        patch.object(literature, "fetch_full_text", new=fetch),
+        patch.object(literature, "call_llm_for_judgment", new=llm),
     ):
-        results = asyncio.run(pipeline.judge_variant_from_shared_input(
+        results = asyncio.run(literature.judge_variant_from_shared_input(
             variant, ClinicalNoteExtraction(), object(), object(), criteria=("PS3", "BS3")))
 
     # Three papers have text; paper 3 has none and is never sent to the LLM.

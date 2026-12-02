@@ -57,14 +57,14 @@ def test_the_judgment_prompt_lists_the_notations_in_sorted_order(monkeypatch, tm
     import asyncio
     from unittest.mock import AsyncMock
 
-    from acmg_pipeline import gate, pipeline
+    from acmg_pipeline import gate, literature, pubmed, run_log
     from acmg_pipeline.clinical_note import ClinicalNoteExtraction
     from conftest import make_variant
 
     real = gate._protein_equivalents
     monkeypatch.setattr(gate, "_protein_equivalents", lambda s: _ReversedSet(real(s)))
-    monkeypatch.setattr(pipeline, "_protein_equivalents", lambda s: _ReversedSet(real(s)))
-    monkeypatch.setattr(pipeline, "_log_path", lambda: tmp_path / "run.log")
+    monkeypatch.setattr(pubmed, "_protein_equivalents", lambda s: _ReversedSet(real(s)))
+    monkeypatch.setattr(run_log, "_log_path", lambda: tmp_path / "run.log")
     prompts = []
 
     async def fetch(mcp, pmid, cache=None):
@@ -74,11 +74,11 @@ def test_the_judgment_prompt_lists_the_notations_in_sorted_order(monkeypatch, tm
         prompts.append(prompt)
         raise ValueError("stop here")
 
-    monkeypatch.setattr(pipeline, "resolve_pmids_for_variant", AsyncMock(return_value=(["1"], "erepo")))
-    monkeypatch.setattr(pipeline, "fetch_full_text", fetch)
-    monkeypatch.setattr(pipeline, "call_llm_for_judgment", llm)
+    monkeypatch.setattr(literature, "resolve_pmids_for_variant", AsyncMock(return_value=(["1"], "erepo")))
+    monkeypatch.setattr(literature, "fetch_full_text", fetch)
+    monkeypatch.setattr(literature, "call_llm_for_judgment", llm)
     variant = make_variant({"GENE": "MYH7", "HGVSC": "c.1594T>C", "HGVSP": "p.Ser532Pro"})
-    asyncio.run(pipeline.judge_variant_from_shared_input(
+    asyncio.run(literature.judge_variant_from_shared_input(
         variant, ClinicalNoteExtraction(), object(), object(), criteria=("PS3",)))
 
     assert "aliases: S532P, Ser532Pro, p.(Ser532Pro)" in prompts[0]
@@ -87,17 +87,17 @@ def test_the_judgment_prompt_lists_the_notations_in_sorted_order(monkeypatch, tm
 def test_the_one_letter_search_query_does_not_depend_on_set_order(monkeypatch):
     import asyncio
 
-    from acmg_pipeline import pipeline
+    from acmg_pipeline import pubmed
 
-    real = pipeline._protein_equivalents
-    monkeypatch.setattr(pipeline, "_protein_equivalents", lambda s: _ReversedSet(real(s) | {"X532Y"}))
+    real = pubmed._protein_equivalents
+    monkeypatch.setattr(pubmed, "_protein_equivalents", lambda s: _ReversedSet(real(s) | {"X532Y"}))
     queries = []
 
     async def call_tool_safe(mcp, name, arguments):
         queries.append(arguments["query"])
         raise RuntimeError("no network")
 
-    monkeypatch.setattr(pipeline, "call_tool_safe", call_tool_safe)
-    monkeypatch.setattr(pipeline, "show", lambda text: None)
-    asyncio.run(pipeline.search_candidate_pmids(object(), "MYH7", hgvsp="p.Ser532Pro"))
+    monkeypatch.setattr(pubmed, "call_tool_safe", call_tool_safe)
+    monkeypatch.setattr(pubmed, "show", lambda text: None)
+    asyncio.run(pubmed.search_candidate_pmids(object(), "MYH7", hgvsp="p.Ser532Pro"))
     assert "MYH7 AND S532P" in queries

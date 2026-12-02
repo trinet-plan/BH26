@@ -13,9 +13,9 @@ class PreferredPmidsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_preferred_pmid_is_judged_even_when_the_live_search_finds_nothing(self):
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids", new=AsyncMock(return_value=[])),
-            patch("acmg_pipeline.pipeline.fetch_full_text",
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids", new=AsyncMock(return_value=[])),
+            patch("acmg_pipeline.pubmed.fetch_full_text",
                   new=AsyncMock(return_value=("full text", "ok"))),
             patch(
                 "acmg_pipeline.pp1_segregation_search._judge_paper_for_segregation",
@@ -36,15 +36,15 @@ class PreferredPmidsTests(unittest.IsolatedAsyncioTestCase):
     async def test_preferred_pmids_are_tried_before_the_live_search_result(self):
         judged_pmids = []
 
-        async def fake_judge(pipeline, gene, hgvsc, text, pmid):
+        async def fake_judge(gene, hgvsc, text, pmid):
             judged_pmids.append(pmid)
             return {"no_segregation_data_found": True}
 
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids",
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids",
                   new=AsyncMock(return_value=["99999999"])),
-            patch("acmg_pipeline.pipeline.fetch_full_text",
+            patch("acmg_pipeline.pubmed.fetch_full_text",
                   new=AsyncMock(return_value=("full text", "ok"))),
             patch("acmg_pipeline.pp1_segregation_search._judge_paper_for_segregation",
                   new=fake_judge),
@@ -56,10 +56,10 @@ class PreferredPmidsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_no_preferred_pmids_falls_back_to_the_live_search_alone(self):
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids",
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids",
                   new=AsyncMock(return_value=["12345678"])) as mock_search,
-            patch("acmg_pipeline.pipeline.fetch_full_text",
+            patch("acmg_pipeline.pubmed.fetch_full_text",
                   new=AsyncMock(return_value=(None, "not in PMC"))),
         ):
             result = await pp1_segregation_search.search_family_segregation("MYH7", "c.1594T>C")
@@ -78,8 +78,8 @@ class PreferredPmidsTests(unittest.IsolatedAsyncioTestCase):
             return []
 
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids", new=fake_search),
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids", new=fake_search),
         ):
             await pp1_segregation_search.search_family_segregation("MYH7", "c.1594T>C")
 

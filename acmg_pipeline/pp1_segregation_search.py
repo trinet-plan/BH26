@@ -3,7 +3,7 @@ pp1_segregation_search.py
 
 Curator-support literature search for PP1/BS4's family-segregation input,
 mirroring acmg_pipeline.pp4_literature_search's design (2026-09-18): search
-PubMed (the same MCP server acmg_pipeline.pipeline already uses for
+PubMed (the same MCP server acmg_pipeline.pubmed already connects to for
 PS3/BS3/PS4) and let the project's own LLM extract a candidate family
 pedigree/segregation description, rather than requiring
 clinical_note.family.relatives to already be populated before PP1/BS4 can
@@ -49,9 +49,9 @@ from contextlib import AsyncExitStack, aclosing
 from dataclasses import dataclass, field
 from typing import Optional
 
-from acmg_pipeline import pipeline
+from acmg_pipeline import pubmed
 from acmg_pipeline.concurrency import judge_in_windows
-from acmg_pipeline.llm_client import chat_text
+from acmg_pipeline.llm_client import chat_text, extract_json
 
 EXTRACTION_SYSTEM_PROMPT = """\
 You are a clinical genetics literature-review assistant helping a human
@@ -114,14 +114,14 @@ class LiteratureSegregationResult:
     reason: str = ""
 
 
-async def _judge_paper_for_segregation(pipeline, gene: str, hgvsc: str, text: str, pmid: str) -> dict:
+async def _judge_paper_for_segregation(gene: str, hgvsc: str, text: str, pmid: str) -> dict:
     raw, _stats = await chat_text(EXTRACTION_SYSTEM_PROMPT, (
         f"Target variant: {gene} {hgvsc}\n\n"
         f"----- BEGIN PAPER TEXT (PMID:{pmid}) -----\n{text}\n----- END PAPER TEXT -----"
     ))
     # Only a parse failure means "nothing found"; a failed request still raises, as before.
     try:
-        return pipeline.extract_json(raw)
+        return extract_json(raw)
     except Exception:
         return {"no_segregation_data_found": True}
 
@@ -154,7 +154,7 @@ async def search_family_segregation(
 
     Query construction deliberately never embeds the raw HGVS c. notation
     (e.g. "c.1594T>C") into a PubMed query string - confirmed empirically
-    in acmg_pipeline.pipeline.search_candidate_pmids's own docstring
+    in acmg_pipeline.pubmed.search_candidate_pmids's own docstring
     (2026-09-16) that exact c./p. notation returns ZERO results even for a
     variant whose own source paper is indexed in PubMed, which is exactly
     what the previous version of this query did. `hgvsp`, when available,
@@ -179,24 +179,24 @@ async def search_family_segregation(
         return LiteratureSegregationResult(found=False, reason="no_gene_or_hgvsc_available")
 
     async with AsyncExitStack() as stack:
-        mcp = await pipeline.connect_pubmed(stack)
+        mcp = await pubmed.connect_pubmed(stack)
         pmids = list(dict.fromkeys(preferred_pmids))
         if len(pmids) < max_candidates:
-            searched = await pipeline.search_candidate_pmids(
+            searched = await pubmed.search_candidate_pmids(
                 mcp, gene, hgvsp=hgvsp, disease="family segregation pedigree", max_results=max_candidates,
             )
             pmids = list(dict.fromkeys([*pmids, *searched]))
         if len(pmids) < 3:
-            more = await pipeline.search_candidate_pmids(
+            more = await pubmed.search_candidate_pmids(
                 mcp, gene, disease="family pedigree", max_results=max_candidates,
             )
             pmids = list(dict.fromkeys(pmids + more))[:max(max_candidates, len(preferred_pmids))]
 
         async def read(pmid: str) -> dict | None:
-            text, _note = await pipeline.fetch_full_text(mcp, pmid)
+            text, _note = await pubmed.fetch_full_text(mcp, pmid)
             if not text:
                 return None
-            return await _judge_paper_for_segregation(pipeline, gene, hgvsc, text, pmid)
+            return await _judge_paper_for_segregation(gene, hgvsc, text, pmid)
 
         # The first paper in PMID order that answers wins, as in the one-by-one loop; papers
         # are judged LLM_MAX_CONCURRENCY at a time (see concurrency.judge_in_windows).

@@ -5,7 +5,7 @@ for ACMG code X, or only a stub" - ties acmg_pipeline.criteria.{ps3_bs3,
 ps4, segregation} (real) together with acmg_pipeline.criteria.stubs
 (everything else) via acmg_pipeline.classification's canonical code lists.
 
-pipeline.py's ENGINE_BY_CRITERION (real JudgmentEngine instances - build_
+literature.py's ENGINE_BY_CRITERION (real JudgmentEngine instances - build_
 prompt/from_json/finalize/aggregate, used to actually run the LLM) stays
 there, not here: stub codes have no engine to run at all, so a registry
 that only lists "which codes have engines" would be misleading about the

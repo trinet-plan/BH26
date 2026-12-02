@@ -15,7 +15,8 @@ from acmg_pipeline.literature_common import MatchStatus, PaperContribution, Vari
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.criteria import segregation
 from acmg_pipeline.export import build_automated_evidence_line, build_evidence_line
-from acmg_pipeline.pipeline import evaluate_variant_evidence_lines, judge_variant_from_shared_input
+from acmg_pipeline.literature import judge_variant_from_shared_input
+from acmg_pipeline.pipeline import evaluate_variant_evidence_lines
 from acmg_pipeline.pp1_segregation_search import LiteratureSegregationResult
 from conftest import make_variant
 
@@ -98,7 +99,7 @@ def test_literature_search_uses_clinical_note_diagnosis_not_vcf_disease():
     erepo = object()
 
     with patch(
-        "acmg_pipeline.pipeline.resolve_pmids_for_variant",
+        "acmg_pipeline.literature.resolve_pmids_for_variant",
         new=AsyncMock(return_value=([], "pubmed_search")),
     ) as resolve_pmids:
         result = asyncio.run(judge_variant_from_shared_input(

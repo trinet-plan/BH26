@@ -43,7 +43,7 @@ from acmg_pipeline.api_input import ApiCaseInput
 from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
 from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.llm_cache import DiskBackedLLMCache
-import acmg_pipeline.pipeline as pl
+from acmg_pipeline import pubmed, run_log
 from scripts.literature_demo import classify_variant_from_structured_input
 
 _VCF_HEADER = """##fileformat=VCFv4.2
@@ -83,19 +83,19 @@ async def main() -> None:
     llm_cache = DiskBackedLLMCache("cache/llm_judgments")
 
     async with AsyncExitStack() as stack:
-        mcp = await pl.connect_pubmed(stack)
-        pl.show("[MCP] Connected to PubMed")
+        mcp = await pubmed.connect_pubmed(stack)
+        run_log.show("[MCP] Connected to PubMed")
         erepo_client = ERepoClient()
 
         for label, (vcf_text, note_path) in _SCENARIOS.items():
-            pl.show(f"\n\n{'#'*70}\n# Scenario: {label}\n{'#'*70}")
+            run_log.show(f"\n\n{'#'*70}\n# Scenario: {label}\n{'#'*70}")
 
             request_body = {
                 "vcf": vcf_text,
                 "clinical_note": Path(note_path).read_text(encoding="utf-8") if Path(note_path).exists() else "",
             }
             case_input = ApiCaseInput.from_dict(request_body)  # dict in, no file involved
-            pl.show(f"[demo] ApiCaseInput built from a dict (not a file): "
+            run_log.show(f"[demo] ApiCaseInput built from a dict (not a file): "
                     f"vcf={len(case_input.vcf)} chars, clinical_note={len(case_input.clinical_note)} chars")
 
             await classify_variant_from_structured_input(

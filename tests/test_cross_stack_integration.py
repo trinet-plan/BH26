@@ -139,11 +139,11 @@ def _run_both_stacks() -> list[dict]:
     config = json.loads(Path("config/demo-rules.json").read_text(encoding="utf-8"))
     with (
         patch(
-            "acmg_pipeline.pipeline.resolve_pmids_for_variant",
+            "acmg_pipeline.literature.resolve_pmids_for_variant",
             new=AsyncMock(return_value=(PMIDS, "erepo")),
         ),
         patch(
-            "acmg_pipeline.pipeline.judge_single_paper",
+            "acmg_pipeline.literature.judge_single_paper",
             new=_fake_judge_single_paper,
         ),
         patch(

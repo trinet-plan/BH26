@@ -31,7 +31,10 @@ acmg_pipeline/            判定パイプライン本体
   vcf_record.py             criterion共通入力のVariantRecord
   clinical_note.py          criterion共通入力のClinicalNoteExtraction
   inputs.py                 共通入力から遺伝子・HGVS等を読む補助関数
-  pipeline.py                PubMed MCP + LLMを繋ぐ統合パイプライン
+  run_log.py                 実行ログ(show/log、論文ごとの行をまとめて書く)
+  pubmed.py                  PubMed MCP接続・全文取得・候補PMID検索
+  literature.py              文献基準(PS3/BS3/PS4/PP1/BS4/BP5)の論文ごとのLLM判定とPMID解決
+  pipeline.py                28基準の統合オーケストレーション(各ステージを並行実行)
   criteria/                  基準ごとの判定ロジック(rule_support.pyはルール基準の共通ヘルパー)
   providers/                 外部データ取得(criteriaをimportしない)
 
@@ -93,7 +96,7 @@ cp .env.example .env
 
 `.env` を開き、`VLLM_BASE_URL` / `VLLM_API_KEY` を実際の値に書き換えてください
 (値の入手方法はプロジェクト管理者に確認してください)。`.env` が無い、または
-値が空の場合、`mcp_sample_multi.py` / `acmg_pipeline/pipeline.py` は起動時に
+値が空の場合、`mcp_sample_multi.py` / `acmg_pipeline/llm_client.py` は起動時に
 `RuntimeError` を送出します。
 
 ## 動作確認

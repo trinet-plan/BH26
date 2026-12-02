@@ -23,7 +23,7 @@ from acmg_pipeline.constants import ALL_ACMG_CODES
 from acmg_pipeline.fulltext_cache import DiskBackedFullTextCache
 from acmg_pipeline.gate import ERepoClient
 from acmg_pipeline.llm_client import llm_provenance, recording_served_models
-from acmg_pipeline.pipeline import connect_pubmed
+from acmg_pipeline.pubmed import connect_pubmed
 from acmg_pipeline.pipeline_interface import (
     needs_literature_workflow,
     parse_request_vcf,

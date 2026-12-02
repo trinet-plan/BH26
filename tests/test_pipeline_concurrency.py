@@ -12,7 +12,7 @@ import httpx2
 import pytest
 from mcp import types as mcp_types
 
-from acmg_pipeline import pipeline, pp4_literature_search
+from acmg_pipeline import literature, pipeline, pp4_literature_search, pubmed, run_log
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.concurrency import judge_in_windows, run_bounded
 from conftest import make_variant
@@ -77,14 +77,14 @@ def slow_llm(monkeypatch):
 
 @pytest.fixture
 def quiet(monkeypatch, tmp_path):
-    monkeypatch.setattr(pipeline, "_log_path", lambda: tmp_path / "run.log")
+    monkeypatch.setattr(run_log, "_log_path", lambda: tmp_path / "run.log")
 
 
 def _papers(monkeypatch, pmids):
     async def fetch(mcp, pmid, cache=None):
         return f"paper {pmid} text", f"note for {pmid}"
 
-    monkeypatch.setattr(pipeline, "fetch_full_text", fetch)
+    monkeypatch.setattr(literature, "fetch_full_text", fetch)
     return list(pmids)
 
 
@@ -161,8 +161,8 @@ def test_windows_take_the_first_accepted_item_in_order(window, judged):
 
 def _judge_four_papers(monkeypatch):
     pmids = _papers(monkeypatch, ["1", "2", "3", "4"])
-    return asyncio.run(pipeline.judge_variant(
-        pipeline.PS3BS3_ENGINE, object(), pmids, "MYH7", "c.1594T>C", "p.Ser532Pro",
+    return asyncio.run(literature.judge_variant(
+        literature.PS3BS3_ENGINE, object(), pmids, "MYH7", "c.1594T>C", "p.Ser532Pro",
         ["S532P"], None, "PS3"))
 
 
@@ -195,9 +195,9 @@ def test_concurrent_ps3_and_bs3_still_read_each_paper_once(slow_llm, monkeypatch
     async def resolve(*args, **kwargs):
         return pmids, "erepo"
 
-    monkeypatch.setattr(pipeline, "resolve_pmids_for_variant", resolve)
+    monkeypatch.setattr(literature, "resolve_pmids_for_variant", resolve)
     variant = make_variant({"GENE": "MYH7", "HGVSC": "c.1594T>C", "HGVSP": "p.Ser532Pro"})
-    results = asyncio.run(pipeline.judge_variant_from_shared_input(
+    results = asyncio.run(literature.judge_variant_from_shared_input(
         variant, ClinicalNoteExtraction(), object(), object(), criteria=("PS3", "BS3")))
 
     assert len(slow_llm.prompts) == 3
@@ -220,11 +220,11 @@ def test_a_cached_paper_is_fetched_once_and_then_read_from_the_cache(monkeypatch
     async def resolve(*args, **kwargs):
         return ["1", "2"], "erepo"
 
-    monkeypatch.setattr(pipeline, "_fetch_full_text_uncached", uncached)
-    monkeypatch.setattr(pipeline, "resolve_pmids_for_variant", resolve)
+    monkeypatch.setattr(pubmed, "_fetch_full_text_uncached", uncached)
+    monkeypatch.setattr(literature, "resolve_pmids_for_variant", resolve)
     variant = make_variant({"GENE": "MYH7", "HGVSC": "c.1594T>C", "HGVSP": "p.Ser532Pro"})
     cache: dict = {}
-    results = asyncio.run(pipeline.judge_variant_from_shared_input(
+    results = asyncio.run(literature.judge_variant_from_shared_input(
         variant, ClinicalNoteExtraction(), object(), object(),
         criteria=("PS3", "PS4", "BP5"), full_text_cache=cache))
 
@@ -241,7 +241,7 @@ def test_each_stage_logs_how_long_it_took(monkeypatch, tmp_path):
     from acmg_pipeline.classification import ALL_ACMG_CODES, IMPLEMENTED_CODES
 
     log_file = tmp_path / "run.log"
-    monkeypatch.setattr(pipeline, "_log_path", lambda: log_file)
+    monkeypatch.setattr(run_log, "_log_path", lambda: log_file)
     stub = next(code for code in ALL_ACMG_CODES if code not in IMPLEMENTED_CODES)
     lines = asyncio.run(pipeline.evaluate_selected_criteria(
         make_variant({"GENE": "MYH7", "HGVSC": "c.1594T>C"}), ClinicalNoteExtraction(),
@@ -272,7 +272,7 @@ def test_one_session_has_at_most_the_configured_requests_in_flight(monkeypatch):
 
     async def many():
         session = Session()
-        await asyncio.gather(*[pipeline.call_tool_safe(session, "x", {}) for _ in range(6)])
+        await asyncio.gather(*[pubmed.call_tool_safe(session, "x", {}) for _ in range(6)])
 
     asyncio.run(many())
     assert Session.peak == 2
@@ -296,7 +296,7 @@ def test_yield_search_judges_one_paper_at_a_time_by_default(monkeypatch):
     async def fetch(mcp, pmid, cache=None):
         return f"text {pmid}", "note"
 
-    async def judge(pipeline_module, gene, phenotype, text, pmid):
+    async def judge(gene, phenotype, text, pmid):
         judged.append(pmid)
         if pmid == "2":
             return {"yield_percent_stated": 40, "is_overall_yield": True,
@@ -304,9 +304,9 @@ def test_yield_search_judges_one_paper_at_a_time_by_default(monkeypatch):
         return {"no_yield_statistic_found": True}
 
     monkeypatch.delenv("LLM_MAX_CONCURRENCY", raising=False)
-    monkeypatch.setattr(pipeline, "connect_pubmed", connect)
-    monkeypatch.setattr(pipeline, "search_candidate_pmids", search)
-    monkeypatch.setattr(pipeline, "fetch_full_text", fetch)
+    monkeypatch.setattr(pubmed, "connect_pubmed", connect)
+    monkeypatch.setattr(pubmed, "search_candidate_pmids", search)
+    monkeypatch.setattr(pubmed, "fetch_full_text", fetch)
     monkeypatch.setattr(pp4_literature_search, "_judge_paper_for_yield", judge)
     preferred = ("1", "2", "3", "4", "5")
 

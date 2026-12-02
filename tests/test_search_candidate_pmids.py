@@ -2,7 +2,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import acmg_pipeline.pipeline as pl
+from acmg_pipeline import pubmed
 
 
 def _mock_result(pmids):
@@ -27,8 +27,8 @@ class DualNotationQueryTests(unittest.IsolatedAsyncioTestCase):
             queries_seen.append(arguments["query"])
             return _mock_result([])
 
-        with patch("acmg_pipeline.pipeline.call_tool_safe", new=fake_call_tool_safe):
-            await pl.search_candidate_pmids(object(), "MYH7", hgvsp="p.Ser532Pro")
+        with patch("acmg_pipeline.pubmed.call_tool_safe", new=fake_call_tool_safe):
+            await pubmed.search_candidate_pmids(object(), "MYH7", hgvsp="p.Ser532Pro")
 
         self.assertIn("MYH7 AND Ser532Pro", queries_seen)
         self.assertIn("MYH7 AND S532P", queries_seen)
@@ -40,8 +40,8 @@ class DualNotationQueryTests(unittest.IsolatedAsyncioTestCase):
             queries_seen.append(arguments["query"])
             return _mock_result([])
 
-        with patch("acmg_pipeline.pipeline.call_tool_safe", new=fake_call_tool_safe):
-            await pl.search_candidate_pmids(object(), "RUNX1", hgvsp="p.Arg201Ter")
+        with patch("acmg_pipeline.pubmed.call_tool_safe", new=fake_call_tool_safe):
+            await pubmed.search_candidate_pmids(object(), "RUNX1", hgvsp="p.Arg201Ter")
 
         self.assertIn("RUNX1 AND Arg201Ter", queries_seen)
         self.assertIn("RUNX1 AND R201*", queries_seen)
@@ -53,8 +53,8 @@ class DualNotationQueryTests(unittest.IsolatedAsyncioTestCase):
             queries_seen.append(arguments["query"])
             return _mock_result([])
 
-        with patch("acmg_pipeline.pipeline.call_tool_safe", new=fake_call_tool_safe):
-            await pl.search_candidate_pmids(object(), "MYH7", hgvsp="N/A", disease="cardiomyopathy")
+        with patch("acmg_pipeline.pubmed.call_tool_safe", new=fake_call_tool_safe):
+            await pubmed.search_candidate_pmids(object(), "MYH7", hgvsp="N/A", disease="cardiomyopathy")
 
         self.assertTrue(all("AND" in q and "cardiomyopathy" in q or "novel variant" in q
                              for q in queries_seen))

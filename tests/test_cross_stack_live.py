@@ -50,6 +50,7 @@ from test_cross_stack_integration import (  # noqa: E402  (after the skip guard)
 @pytest.fixture(scope="module")
 def live_lines() -> dict[str, dict]:
     import acmg_pipeline.pipeline as pl
+    from acmg_pipeline import pubmed
     from acmg_pipeline.clinical_note import ClinicalNoteExtraction
     from acmg_pipeline.gate import ERepoClient
 
@@ -57,7 +58,7 @@ def live_lines() -> dict[str, dict]:
 
     async def run() -> list[dict]:
         async with AsyncExitStack() as stack:
-            mcp = await pl.connect_pubmed(stack)
+            mcp = await pubmed.connect_pubmed(stack)
             return await pl.evaluate_variant_evidence_lines(
                 _variant(),
                 ClinicalNoteExtraction(),

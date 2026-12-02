@@ -32,9 +32,9 @@ from contextlib import AsyncExitStack, aclosing
 from dataclasses import dataclass
 from typing import Optional
 
-from acmg_pipeline import pipeline
+from acmg_pipeline import pubmed
 from acmg_pipeline.concurrency import judge_in_windows
-from acmg_pipeline.llm_client import chat_text
+from acmg_pipeline.llm_client import chat_text, extract_json
 
 EXTRACTION_SYSTEM_PROMPT = """\
 You are a clinical genetics literature-review assistant helping a human
@@ -77,14 +77,14 @@ class LiteratureConditionResult:
     reason: str = ""
 
 
-async def _judge_paper_for_condition(pipeline, gene: str, hgvsc: str, text: str, pmid: str) -> dict:
+async def _judge_paper_for_condition(gene: str, hgvsc: str, text: str, pmid: str) -> dict:
     raw, _stats = await chat_text(EXTRACTION_SYSTEM_PROMPT, (
         f"Target variant: {gene} {hgvsc}\n\n"
         f"----- BEGIN PAPER TEXT (PMID:{pmid}) -----\n{text}\n----- END PAPER TEXT -----"
     ))
     # Only a parse failure means "nothing found"; a failed request still raises, as before.
     try:
-        return pipeline.extract_json(raw)
+        return extract_json(raw)
     except Exception:
         return {"no_condition_found": True}
 
@@ -101,7 +101,7 @@ async def search_condition_from_literature(
     turned up.
 
     [Query strategy - a known, real limitation, not an oversight]
-      acmg_pipeline.pipeline.search_candidate_pmids() itself documents that
+      acmg_pipeline.pubmed.search_candidate_pmids() itself documents that
       exact HGVS c./p. notation (e.g. "MYBPC3 AND c.278delA") returns ZERO
       PubMed hits even for a variant whose real source paper IS indexed -
       its own best fallback for a variant with no known phenotype yet is a
@@ -117,14 +117,14 @@ async def search_condition_from_literature(
         return LiteratureConditionResult(found=False, reason="no_gene_or_hgvsc_available")
 
     async with AsyncExitStack() as stack:
-        mcp = await pipeline.connect_pubmed(stack)
-        pmids = await pipeline.search_candidate_pmids(mcp, gene, hgvsp=hgvsp, max_results=max_candidates)
+        mcp = await pubmed.connect_pubmed(stack)
+        pmids = await pubmed.search_candidate_pmids(mcp, gene, hgvsp=hgvsp, max_results=max_candidates)
 
         async def read(pmid: str) -> dict | None:
-            text, _note = await pipeline.fetch_full_text(mcp, pmid)
+            text, _note = await pubmed.fetch_full_text(mcp, pmid)
             if not text:
                 return None
-            return await _judge_paper_for_condition(pipeline, gene, hgvsc, text, pmid)
+            return await _judge_paper_for_condition(gene, hgvsc, text, pmid)
 
         # The first paper in PMID order that answers wins, as in the one-by-one loop; papers
         # are judged LLM_MAX_CONCURRENCY at a time (see concurrency.judge_in_windows).

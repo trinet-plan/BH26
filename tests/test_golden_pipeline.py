@@ -74,7 +74,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from mcp import types as mcp_types  # noqa: E402
 from requests.structures import CaseInsensitiveDict  # noqa: E402
 
-from acmg_pipeline import pipeline as pipeline_module  # noqa: E402
+from acmg_pipeline import pubmed  # noqa: E402
 from acmg_pipeline import pipeline_interface  # noqa: E402
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction  # noqa: E402
 from acmg_pipeline.services.resolve import ProviderEvidenceResolver  # noqa: E402
@@ -101,7 +101,7 @@ UPDATE_GOLDEN = os.environ.get("UPDATE_GOLDEN") == "1"
 FAKE_MODEL = "golden-fake-llm"
 FROZEN_NOW = datetime(2026, 12, 1, 0, 0, 0, tzinfo=timezone.utc)
 
-_ORIGINAL_CONNECT_PUBMED = pipeline_module.connect_pubmed
+_ORIGINAL_CONNECT_PUBMED = pubmed.connect_pubmed
 _ORIGINAL_LOAD_AUTOMATED_CONFIG = pipeline_interface.load_automated_config
 _REAL_DATETIME = datetime
 

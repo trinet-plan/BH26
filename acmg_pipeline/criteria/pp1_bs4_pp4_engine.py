@@ -95,7 +95,7 @@ import asyncio
 from dataclasses import replace as _replace
 from typing import Optional
 
-from acmg_pipeline import hpo_mondo_extraction
+from acmg_pipeline import hpo_mondo_extraction, pp1_segregation_search, pp4_literature_search
 from acmg_pipeline.classification import CriterionEvidence, Strength
 from acmg_pipeline.concurrency import run_bounded
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction, Relative
@@ -149,9 +149,6 @@ async def _build_reference_from_literature(
       criterion (when it should have been suppressed as redundant with
       PP4) or correctly NOT_MET.
     """
-    # Local: pp4_literature_search imports acmg_pipeline.pipeline, which imports this module.
-    from acmg_pipeline import pp4_literature_search
-
     result = await pp4_literature_search.search_diagnostic_yield(
         gene, diagnosis, preferred_pmids=preferred_pmids)
     if not result.found or result.yield_fraction is None:
@@ -310,9 +307,7 @@ async def evaluate(
     TogoMCP + LLM round trip) and the literature search only run once
     clinical_note.diagnosis is non-empty - with nothing to search for,
     PP4 is already decided (not evaluable), so spending real network/LLM
-    cost first would be wasted. pp4_literature_search and
-    pp1_segregation_search are imported locally (not top-level) because
-    both import acmg_pipeline.pipeline, which imports this module.
+    cost first would be wasted.
     """
     from acmg_pipeline.inputs import variant_identity
 
@@ -341,9 +336,6 @@ async def evaluate(
     async def find_segregation():
         if clinical_note.family.relatives:
             return None
-        # Local: pp1_segregation_search imports acmg_pipeline.pipeline, which imports this module.
-        from acmg_pipeline import pp1_segregation_search
-
         return await pp1_segregation_search.search_family_segregation(
             gene, hgvsc, hgvsp=hgvsp if hgvsp != "N/A" else None,
             preferred_pmids=pp4_preferred_pmids)

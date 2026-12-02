@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import acmg_pipeline.automated_cli as automated_cli_module
 import acmg_pipeline.pipeline as pl
+from acmg_pipeline import pubmed, run_log
 from acmg_pipeline.classification import ALL_ACMG_CODES, classification_to_dict, classify
 from acmg_pipeline.clinical_note import extract_clinical_note
 from acmg_pipeline.export import safe_id_fragment
@@ -161,15 +162,15 @@ async def main() -> None:
     compared_n = 0
 
     async with AsyncExitStack() as stack:
-        mcp = await pl.connect_pubmed(stack)
-        pl.show("[MCP] Connected to PubMed")
+        mcp = await pubmed.connect_pubmed(stack)
+        run_log.show("[MCP] Connected to PubMed")
         erepo_client = ERepoClient()
 
         for case_id, variant_id, gene, hgvsc, note_file in cases:
-            pl.show(f"\n{'#'*70}\n# {case_id} ({variant_id}): {gene} {hgvsc}\n{'#'*70}")
+            run_log.show(f"\n{'#'*70}\n# {case_id} ({variant_id}): {gene} {hgvsc}\n{'#'*70}")
             coord_entry = coords.get(variant_id)
             if not coord_entry:
-                pl.show(f"  -> ERROR: no resolved coordinates for {variant_id}, skipping")
+                run_log.show(f"  -> ERROR: no resolved coordinates for {variant_id}, skipping")
                 continue
 
             note_text = (ROOT / "demo-data" / note_file).read_text(encoding="utf-8")
@@ -218,21 +219,21 @@ async def main() -> None:
             gt_entries = entries_for(gene, hgvsc)
             outcomes = {e.variant_outcome for e in gt_entries if e.variant_outcome}
             met_str = ", ".join(f"{e.code}({e.strength.value})" for e in result.met) or "(none)"
-            pl.show(f"\n[Integrated classify()] {gene} {hgvsc}: category={result.category.value} "
+            run_log.show(f"\n[Integrated classify()] {gene} {hgvsc}: category={result.category.value} "
                     f"(score={result.score})")
-            pl.show(f"  met: {met_str}")
+            run_log.show(f"  met: {met_str}")
             if len(outcomes) == 1:
                 real_outcome = outcomes.pop()
                 compared_n += 1
                 is_match = result.category.value == real_outcome
                 match_n += is_match
-                pl.show(f"  vs. real={real_outcome} -> {'MATCH' if is_match else 'DIFFERS'}")
+                run_log.show(f"  vs. real={real_outcome} -> {'MATCH' if is_match else 'DIFFERS'}")
             else:
-                pl.show(f"  (no single known ground-truth classification to compare against: {outcomes})")
+                run_log.show(f"  (no single known ground-truth classification to compare against: {outcomes})")
 
-    pl.show(f"\n{'='*70}\n[run_integrated_validation_demo] Summary\n{'='*70}")
+    run_log.show(f"\n{'='*70}\n[run_integrated_validation_demo] Summary\n{'='*70}")
     if compared_n:
-        pl.show(f"{compared_n} variant(s) compared; {match_n}/{compared_n} matched ({match_n/compared_n:.1%})")
+        run_log.show(f"{compared_n} variant(s) compared; {match_n}/{compared_n} matched ({match_n/compared_n:.1%})")
 
 
 if __name__ == "__main__":

@@ -551,7 +551,7 @@ async def resolve_hpo_labels(
 
     async with AsyncExitStack() as stack:
         # The number of values streamable_http_client() yields differs by
-        # mcp version (2 vs 3 - see acmg_pipeline.pipeline.connect_pubmed()'s
+        # mcp version (2 vs 3 - see acmg_pipeline.pubmed.connect_pubmed()'s
         # own docstring for the same issue, hit there first); take only the
         # first two (read, write) regardless, rather than unpacking directly.
         ctx = await stack.enter_async_context(streamable_http_client(TOGOMCP_URL))

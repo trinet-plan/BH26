@@ -93,13 +93,13 @@ def test_get_is_none_after_another_job_evicts_the_entry(tmp_path):
 
 
 def _fetch(cache, monkeypatch):
-    from acmg_pipeline import pipeline
+    from acmg_pipeline import pubmed
 
     async def fetched(mcp, pmid):
         return "fresh", "Fetched from PubMed."
 
-    monkeypatch.setattr(pipeline, "_fetch_full_text_uncached", fetched)
-    return asyncio.run(pipeline.fetch_full_text(None, "9", cache=cache))
+    monkeypatch.setattr(pubmed, "_fetch_full_text_uncached", fetched)
+    return asyncio.run(pubmed.fetch_full_text(None, "9", cache=cache))
 
 
 def test_fetch_full_text_fetches_again_when_the_entry_was_evicted(tmp_path, monkeypatch):

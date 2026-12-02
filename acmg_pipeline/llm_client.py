@@ -7,7 +7,7 @@ and, since 2026-12, the one place every LLM request goes through (the async
 gateway below: chat_completion() / chat_text() / chat_json()).
 
 [Why an OpenAI-compatible client works for both]
-  Every call site in this project (acmg_pipeline.pipeline, .clinical_
+  Every call site in this project (acmg_pipeline.literature, .clinical_
   extraction, .hpo_mondo_extraction, and everything downstream of them -
   ps3_bs3.py, pp4_literature_search.py, pp1_segregation_search.py,
   condition_from_literature_search.py) only ever does the same simple thing:
@@ -320,7 +320,7 @@ async def chat_json(
 
     `cache`, when passed (an acmg_pipeline.llm_cache.DiskBackedLLMCache or anything with
     its get()/[...]= protocol), is checked first, keyed on (model, user prompt) - the key
-    pipeline.call_llm_for_judgment() always used, so existing cache files still hit. The
+    literature.call_llm_for_judgment() always used, so existing cache files still hit. The
     system prompt is not part of the key: a cache must only be shared by calls with the
     same system prompt. A hit returns at once with elapsed_sec=0.0 and cache_hit=True.
     See llm_cache.py for why freezing one sampled answer per prompt is acceptable there.

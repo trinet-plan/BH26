@@ -14,9 +14,9 @@ class PreferredPmidsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_preferred_pmid_is_judged_even_when_the_live_search_finds_nothing(self):
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids", new=AsyncMock(return_value=[])),
-            patch("acmg_pipeline.pipeline.fetch_full_text",
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids", new=AsyncMock(return_value=[])),
+            patch("acmg_pipeline.pubmed.fetch_full_text",
                   new=AsyncMock(return_value=("full text", "ok"))),
             patch(
                 "acmg_pipeline.pp4_literature_search._judge_paper_for_yield",
@@ -39,15 +39,15 @@ class PreferredPmidsTests(unittest.IsolatedAsyncioTestCase):
     async def test_preferred_pmids_are_tried_before_the_live_search_result(self):
         judged_pmids = []
 
-        async def fake_judge(pipeline, gene, phenotype_description, text, pmid):
+        async def fake_judge(gene, phenotype_description, text, pmid):
             judged_pmids.append(pmid)
             return {"no_yield_statistic_found": True}
 
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids",
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids",
                   new=AsyncMock(return_value=["99999999"])),
-            patch("acmg_pipeline.pipeline.fetch_full_text",
+            patch("acmg_pipeline.pubmed.fetch_full_text",
                   new=AsyncMock(return_value=("full text", "ok"))),
             patch("acmg_pipeline.pp4_literature_search._judge_paper_for_yield",
                   new=fake_judge),
@@ -59,10 +59,10 @@ class PreferredPmidsTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_no_preferred_pmids_falls_back_to_the_live_search_alone(self):
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids",
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids",
                   new=AsyncMock(return_value=["12345678"])) as mock_search,
-            patch("acmg_pipeline.pipeline.fetch_full_text",
+            patch("acmg_pipeline.pubmed.fetch_full_text",
                   new=AsyncMock(return_value=(None, "not in PMC"))),
         ):
             result = await pp4_literature_search.search_diagnostic_yield(
@@ -98,14 +98,14 @@ class CohortAscertainmentPreferenceTests(unittest.IsolatedAsyncioTestCase):
             },
         }
 
-        async def fake_judge(pipeline, gene, phenotype_description, text, pmid):
+        async def fake_judge(gene, phenotype_description, text, pmid):
             return judgments[pmid]
 
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids",
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids",
                   new=AsyncMock(return_value=["11111111", "22222222"])),
-            patch("acmg_pipeline.pipeline.fetch_full_text",
+            patch("acmg_pipeline.pubmed.fetch_full_text",
                   new=AsyncMock(return_value=("full text", "ok"))),
             patch("acmg_pipeline.pp4_literature_search._judge_paper_for_yield", new=fake_judge),
         ):
@@ -119,10 +119,10 @@ class CohortAscertainmentPreferenceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_broad_panel_hit_is_kept_as_a_fallback_when_nothing_narrower_is_found(self):
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids",
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids",
                   new=AsyncMock(return_value=["11111111"])),
-            patch("acmg_pipeline.pipeline.fetch_full_text",
+            patch("acmg_pipeline.pubmed.fetch_full_text",
                   new=AsyncMock(return_value=("full text", "ok"))),
             patch("acmg_pipeline.pp4_literature_search._judge_paper_for_yield", new=AsyncMock(return_value={
                 "yield_percent_stated": 4.5, "is_overall_yield": True,
@@ -144,8 +144,8 @@ class CohortAscertainmentPreferenceTests(unittest.IsolatedAsyncioTestCase):
             return []
 
         with (
-            patch("acmg_pipeline.pipeline.connect_pubmed", new=AsyncMock(return_value=object())),
-            patch("acmg_pipeline.pipeline.search_candidate_pmids", new=fake_search),
+            patch("acmg_pipeline.pubmed.connect_pubmed", new=AsyncMock(return_value=object())),
+            patch("acmg_pipeline.pubmed.search_candidate_pmids", new=fake_search),
         ):
             await pp4_literature_search.search_diagnostic_yield("RPGR", "RPGR-related retinopathy")
 

@@ -1,7 +1,7 @@
 """
 acmg_pipeline/fulltext_cache.py
 
-A disk-backed, dict-like cache for pipeline.fetch_full_text()'s
+A disk-backed, dict-like cache for pubmed.fetch_full_text()'s
 (full_text, note) results, keyed by PMID. Added 2026-09-16 in response to
 two limits of the original per-variant in-memory cache (test_case_ground_
 truth.md's 227-pair validation run):

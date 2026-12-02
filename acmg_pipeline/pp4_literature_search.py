@@ -3,8 +3,8 @@ pp4_literature_search.py
 
 Curator-support literature search for PP4's diagnostic_yield input, per
 the user's explicit direction (2026-09-17): search PubMed (the same MCP
-server acmg_pipeline.pipeline already uses for PS3/BS3/PS4) and let the
-project's own LLM (vLLM gemma-4, same client pipeline.py already
+server acmg_pipeline.pubmed already connects to for PS3/BS3/PS4) and let the
+project's own LLM (vLLM gemma-4, same client literature.py already
 uses) extract a candidate diagnostic-yield statistic, rather than
 requiring a human to have already typed the number into
 config/pp4_reference_records.json before PP4 can produce anything at all.
@@ -38,9 +38,9 @@ config/pp4_reference_records.json before PP4 can produce anything at all.
 
 [Why this connects to the PubMed MCP server, not TogoMCP]
   acmg_pipeline.hpo_mondo_extraction opens its own TogoMCP connection (used
-  for HPO/MONDO normalization); this module instead reuses acmg_pipeline.pipeline's
+  for HPO/MONDO normalization); this module instead reuses acmg_pipeline.pubmed's
   existing connect_pubmed() / search_candidate_pmids() / fetch_full_text()
-  / extract_json() (and the LLM gateway, llm_client.chat_text()) -
+  (and llm_client.extract_json() and the LLM gateway, llm_client.chat_text()) -
   the same building blocks the PS3/BS3/PS4 literature workflow already uses -
   rather than duplicating a second PubMed client.
 """
@@ -51,9 +51,9 @@ from contextlib import AsyncExitStack, aclosing
 from dataclasses import dataclass
 from typing import Optional
 
-from acmg_pipeline import pipeline
+from acmg_pipeline import pubmed
 from acmg_pipeline.concurrency import judge_in_windows
-from acmg_pipeline.llm_client import chat_text
+from acmg_pipeline.llm_client import chat_text, extract_json
 
 EXTRACTION_SYSTEM_PROMPT = """\
 You are a clinical genetics literature-review assistant helping a human
@@ -116,14 +116,14 @@ class LiteratureYieldResult:
     reason: str = ""
 
 
-async def _judge_paper_for_yield(pipeline, gene: str, phenotype_description: str, text: str, pmid: str) -> dict:
+async def _judge_paper_for_yield(gene: str, phenotype_description: str, text: str, pmid: str) -> dict:
     raw, _stats = await chat_text(EXTRACTION_SYSTEM_PROMPT, (
         f"Gene: {gene}\nPhenotype of interest: {phenotype_description}\n\n"
         f"----- BEGIN PAPER TEXT (PMID:{pmid}) -----\n{text}\n----- END PAPER TEXT -----"
     ))
     # Only a parse failure means "nothing found"; a failed request still raises, as before.
     try:
-        return pipeline.extract_json(raw)
+        return extract_json(raw)
     except Exception:
         return {"no_yield_statistic_found": True}
 
@@ -174,9 +174,9 @@ async def search_diagnostic_yield(
         return LiteratureYieldResult(found=False, reason="no_phenotype_description_available")
 
     async with AsyncExitStack() as stack:
-        mcp = await pipeline.connect_pubmed(stack)
+        mcp = await pubmed.connect_pubmed(stack)
         pmids = list(dict.fromkeys(preferred_pmids))
-        narrow = await pipeline.search_candidate_pmids(
+        narrow = await pubmed.search_candidate_pmids(
             mcp, gene,
             disease=(
                 f'{phenotype_description} diagnostic yield '
@@ -191,13 +191,13 @@ async def search_diagnostic_yield(
         # can silently crowd out a real, previously-found hit (BRCA1 c.191G>A:
         # the narrow query's own 5 candidates didn't include PMID:42738331,
         # which only the panel-inclusive query below ever found).
-        searched = await pipeline.search_candidate_pmids(
+        searched = await pubmed.search_candidate_pmids(
             mcp, gene, disease=f"{phenotype_description} diagnostic yield genetic testing",
             max_results=max_candidates,
         )
         pmids = list(dict.fromkeys([*pmids, *searched]))
         if len(pmids) < 3:
-            more = await pipeline.search_candidate_pmids(mcp, gene, disease=phenotype_description, max_results=max_candidates)
+            more = await pubmed.search_candidate_pmids(mcp, gene, disease=phenotype_description, max_results=max_candidates)
             pmids = list(dict.fromkeys([*pmids, *more]))
         # Judge more candidates than a single query's max_results, now that two
         # independent queries (narrow-first, then panel-inclusive) are merged -
@@ -205,10 +205,10 @@ async def search_diagnostic_yield(
         pmids = pmids[:max(2 * max_candidates, len(preferred_pmids))]
 
         async def read(pmid: str) -> dict | None:
-            text, _note = await pipeline.fetch_full_text(mcp, pmid)
+            text, _note = await pubmed.fetch_full_text(mcp, pmid)
             if not text:
                 return None
-            return await _judge_paper_for_yield(pipeline, gene, phenotype_description, text, pmid)
+            return await _judge_paper_for_yield(gene, phenotype_description, text, pmid)
 
         # Papers are judged LLM_MAX_CONCURRENCY at a time and taken in PMID order, so the
         # answer is the one the one-by-one loop found; with more than one slot a few papers
