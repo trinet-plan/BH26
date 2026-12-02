@@ -405,6 +405,51 @@ def extensions_last(line: dict) -> dict:
     return reordered
 
 
+# PS3/BS3 share one literature judgment (acmg_pipeline.criteria.ps3_bs3):
+# the LLM decides the direction actually ESTABLISHED by the evidence (PS3,
+# BS3, or not_clear) independent of which of the pair is being tested right
+# now - _strength_blocks()'s own docstring is explicit that "testing PS3 but
+# finding BS3-direction evidence must be coded BS3_moderate, not
+# PS3_moderate". So a "BS3" line whose evidenceOutcome code starts with
+# "PS3" (or vice versa) is not a bug, it is the correct way to record "this
+# disputes BS3 - the evidence actually shows PS3". Found 2026-09-17 when a
+# real demo case (DSG2 c.1592T>G) had clear PS3-direction literature
+# evidence and building its BS3 line crashed here.
+ACMG_DISPUTE_SIBLINGS = {"PS3": "BS3", "BS3": "PS3"}
+
+
+def check_acmg_semantics(line: dict, criterion: str, *, allow_dispute_sibling: bool = False) -> None:
+    """Check a scored line's ACMG cross-field rules; raise ValueError on the first one broken.
+
+    The methodType names `criterion`, the evidenceOutcome is a valid ACMG outcome for it, and
+    the direction matches the outcome: neutral when not met, otherwise supports for a
+    pathogenic criterion and disputes for a benign one.
+
+    `allow_dispute_sibling` also accepts an outcome coded for the criterion's sibling in
+    ACMG_DISPUTE_SIBLINGS (a BS3 line whose evidence established PS3), which must then
+    dispute. Only the literature lines (acmg_pipeline.export) can carry one.
+    """
+    outcome = line["evidenceOutcome"]["primaryCoding"]["code"]
+    direction = line["directionOfEvidenceProvided"]
+    if line["specifiedBy"]["methodType"] != criterion or not OUTCOME_PATTERN.fullmatch(outcome):
+        raise ValueError(f"VA-Spec ACMG criterion mapping mismatch for {criterion}")
+    outcome_code = outcome.split("_", 1)[0]
+    sibling = ACMG_DISPUTE_SIBLINGS.get(criterion) if allow_dispute_sibling else None
+    if outcome_code != criterion and outcome_code != sibling:
+        raise ValueError(f"VA-Spec methodType/evidenceOutcome mismatch for {criterion}")
+    if outcome_code == sibling:
+        expected = "disputes"
+    else:
+        expected = "neutral" if outcome.endswith("_not_met") else (
+            "disputes" if criterion.startswith("B") else "supports"
+        )
+    if direction != expected:
+        raise ValueError(
+            f"VA-Spec direction/evidenceOutcome mismatch for {criterion}: "
+            f"{direction!r} with outcome {outcome!r} (expected {expected!r})"
+        )
+
+
 def validate_1_0_1(line, criterion):
     """Validate the emitted subset and ACMG cross-field semantics for VA-Spec 1.0.1."""
     errors = sorted(Draft202012Validator(
@@ -412,18 +457,7 @@ def validate_1_0_1(line, criterion):
     ).iter_errors(line), key=lambda item: list(item.path))
     if errors:
         raise ValueError(f"VA-Spec 1.0.1 schema validation failed: {errors[0].message}")
-    method_type = line["specifiedBy"]["methodType"]
-    outcome = line["evidenceOutcome"]["primaryCoding"]["code"]
-    direction = line["directionOfEvidenceProvided"]
-    if method_type != criterion or not OUTCOME_PATTERN.fullmatch(outcome):
-        raise ValueError("VA-Spec 1.0.1 ACMG criterion mapping mismatch")
-    if outcome.split("_", 1)[0] != criterion:
-        raise ValueError("VA-Spec 1.0.1 methodType/evidenceOutcome mismatch")
-    expected = "neutral" if outcome.endswith("_not_met") else (
-        "disputes" if criterion.startswith("B") else "supports"
-    )
-    if direction != expected:
-        raise ValueError("VA-Spec 1.0.1 direction/evidenceOutcome mismatch")
+    check_acmg_semantics(line, criterion)
     return extensions_last(line)
 
 

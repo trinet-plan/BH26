@@ -96,7 +96,7 @@ from typing import Any, Optional
 from jsonschema import Draft202012Validator, FormatChecker
 
 from acmg_pipeline.automated_va_spec import (
-    ACMG_2015_CITATION, OUTCOME_PATTERN, details_as_extensions, extensions_last, output_schema,
+    ACMG_2015_CITATION, check_acmg_semantics, details_as_extensions, extensions_last, output_schema,
     stable_urn,
 )
 
@@ -221,7 +221,7 @@ def _integrated_line_schema() -> dict:
     inside audit envelopes; changing it would silently invalidate those.
     Instead this derives an in-memory superset: the same property schemas,
     plus the two literature-only fields, with `evidenceOutcome` demoted
-    from required (it is still cross-checked by _check_acmg_semantics()
+    from required (it is still cross-checked by check_acmg_semantics()
     whenever it IS present).
     """
     schema = deepcopy(output_schema())
@@ -255,49 +255,6 @@ def _integrated_line_schema() -> dict:
     return schema
 
 
-# PS3/BS3 share one literature judgment (acmg_pipeline.criteria.ps3_bs3):
-# the LLM decides the direction actually ESTABLISHED by the evidence (PS3,
-# BS3, or not_clear) independent of which of the pair is being tested right
-# now - _strength_blocks()'s own docstring is explicit that "testing PS3 but
-# finding BS3-direction evidence must be coded BS3_moderate, not
-# PS3_moderate". So a "BS3" line whose evidenceOutcome code starts with
-# "PS3" (or vice versa) is not a bug, it is the correct way to record "this
-# disputes BS3 - the evidence actually shows PS3". Found 2026-09-17 when a
-# real demo case (DSG2 c.1592T>G) had clear PS3-direction literature
-# evidence and building its BS3 line crashed here.
-_ACMG_DISPUTE_SIBLINGS = {"PS3": "BS3", "BS3": "PS3"}
-
-
-def _check_acmg_semantics(line: dict, criterion: str) -> None:
-    """The cross-field ACMG rules from validate_1_0_1(), for any line that scores.
-
-    Same three checks, in the same order, so a line that has an
-    evidenceOutcome is held to exactly the standard evidence-cli's scored
-    lines already were - previously these applied only to the 16 automated
-    codes' MET/NOT_MET lines, leaving the literature codes free to emit
-    e.g. direction=supports alongside a *_not_met outcome.
-    """
-    outcome = line["evidenceOutcome"]["primaryCoding"]["code"]
-    direction = line["directionOfEvidenceProvided"]
-    if line["specifiedBy"]["methodType"] != criterion or not OUTCOME_PATTERN.fullmatch(outcome):
-        raise ValueError(f"VA-Spec ACMG criterion mapping mismatch for {criterion}")
-    outcome_code = outcome.split("_", 1)[0]
-    sibling = _ACMG_DISPUTE_SIBLINGS.get(criterion)
-    if outcome_code != criterion and outcome_code != sibling:
-        raise ValueError(f"VA-Spec methodType/evidenceOutcome mismatch for {criterion}")
-    if outcome_code == sibling:
-        expected = "disputes"
-    else:
-        expected = "neutral" if outcome.endswith("_not_met") else (
-            "disputes" if criterion.startswith("B") else "supports"
-        )
-    if direction != expected:
-        raise ValueError(
-            f"VA-Spec direction/evidenceOutcome mismatch for {criterion}: "
-            f"{direction!r} with outcome {outcome!r} (expected {expected!r})"
-        )
-
-
 def validate_integrated_line(line: dict, criterion: str) -> dict:
     """Validate one line of the integrated 28-line document. Applied to ALL 28.
 
@@ -317,7 +274,8 @@ def validate_integrated_line(line: dict, criterion: str) -> dict:
             f"VA-Spec 1.0.1 schema validation failed for {criterion}: {errors[0].message}"
         )
     if line.get("evidenceOutcome"):
-        _check_acmg_semantics(line, criterion)
+        # A PS3/BS3 literature line may record that its evidence established the sibling.
+        check_acmg_semantics(line, criterion, allow_dispute_sibling=True)
     return extensions_last(line)
 
 
@@ -338,8 +296,8 @@ def _direction_of_evidence(direction, criterion: str) -> Direction:
     evidence found while testing BS3) always disputes the criterion under test,
     regardless of that criterion's own P/B prefix. Found 2026-09-18: this always
     returned SUPPORTS on a match, so a real BS3_supporting outcome (MYBPC3-class
-    literature, LDLR c.2575G>A) raised acmg_pipeline.export's own
-    _check_acmg_semantics() ValueError the first time it was exercised live -
+    literature, LDLR c.2575G>A) raised validate_integrated_line()'s
+    check_acmg_semantics() ValueError the first time it was exercised live -
     mirrors the same convention acmg_pipeline.criteria.pp1_bs4_pp4_engine's
     build_evidence_line() already uses via PATHOGENIC_CODES.
     """
