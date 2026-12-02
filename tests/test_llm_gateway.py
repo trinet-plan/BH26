@@ -34,7 +34,7 @@ def llm(monkeypatch):
     monkeypatch.setenv("VLLM_BASE_URL", "http://llm.test/v1/")
     monkeypatch.setenv("VLLM_API_KEY", "test-key")
     monkeypatch.setenv("VLLM_MODEL", "model-a")
-    for name in ("LLM_MAX_CONCURRENCY", "LLM_TIMEOUT_SEC", "LLM_MAX_RETRIES"):
+    for name in ("LLM_MAX_CONCURRENCY", "LLM_TIMEOUT_SEC", "LLM_MAX_RETRIES", "LLM_REASONING_EFFORT"):
         monkeypatch.delenv(name, raising=False)
 
     class Server:
@@ -111,6 +111,45 @@ def test_stats_separate_waiting_for_a_slot_from_the_request(llm):
     waits = sorted([first["wait_sec"], second["wait_sec"]])
     assert waits[0] < 0.1 and waits[1] >= 0.15
     assert all(0.15 <= s["elapsed_sec"] < 0.35 for s in (first, second))
+
+
+# -- reasoning effort ------------------------------------------------------------
+
+def _body(request) -> dict:
+    return json.loads(request.content)
+
+
+def test_no_reasoning_effort_is_sent_by_default(llm):
+    asyncio.run(chat_text("system", "q"))
+    assert "chat_template_kwargs" not in _body(llm.requests[0])
+    assert "reasoningEffort" not in llm_client.llm_provenance({})
+
+
+def test_the_reasoning_effort_goes_to_the_chat_template(llm, monkeypatch):
+    """Qwen's template takes low/medium/xhigh, GLM's low/high/max (2026-12-02)."""
+    monkeypatch.setenv("LLM_REASONING_EFFORT", " low ")
+    asyncio.run(chat_text("system", "q"))
+    assert _body(llm.requests[0])["chat_template_kwargs"] == {"reasoning_effort": "low"}
+    assert llm_client.llm_provenance({})["reasoningEffort"] == "low"
+
+
+def test_the_effort_joins_a_caller_s_own_template_options(llm, monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "medium")
+    asyncio.run(llm_client.chat_completion(
+        [{"role": "user", "content": "q"}],
+        extra_body={"chat_template_kwargs": {"other": 1}, "top_k": 5}))
+    body = _body(llm.requests[0])
+    assert body["chat_template_kwargs"] == {"other": 1, "reasoning_effort": "medium"}
+    assert body["top_k"] == 5
+
+
+def test_answers_at_another_effort_do_not_share_a_cache_entry(llm, monkeypatch):
+    cache = {}
+    asyncio.run(chat_json("system", "q", cache=cache))
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "low")
+    asyncio.run(chat_json("system", "q", cache=cache))
+    assert len(llm.requests) == 2
+    assert sorted(model for model, _ in cache) == ["model-a", "model-a [reasoning_effort=low]"]
 
 
 # -- timeout and retries ---------------------------------------------------------

@@ -162,6 +162,30 @@ def max_concurrency() -> int:
     return _env_number("LLM_MAX_CONCURRENCY", DEFAULT_MAX_CONCURRENCY, int, 1)
 
 
+def reasoning_effort() -> str | None:
+    """How hard a reasoning model should think, from LLM_REASONING_EFFORT; None when unset.
+
+    Sent as chat_template_kwargs.reasoning_effort, which the llama.cpp servers' chat
+    templates read (2026-12-02): Qwen takes low / medium / xhigh (default xhigh; anything
+    else is an error), GLM takes low / high / max (anything else means max). The value is
+    passed through unchecked, because what is valid depends on the model the server loaded.
+    Unset sends nothing, so the server's own default applies. Not sent to the Claude API,
+    which has no chat template.
+    """
+    value = os.environ.get("LLM_REASONING_EFFORT", "").strip()
+    return value or None
+
+
+def _request_options(options: dict) -> dict:
+    """The caller's options, plus the reasoning effort when one is set."""
+    effort = reasoning_effort()
+    if effort is None or _is_claude(get_provider()):
+        return options
+    extra_body = dict(options.get("extra_body") or {})
+    template_kwargs = {**(extra_body.get("chat_template_kwargs") or {}), "reasoning_effort": effort}
+    return {**options, "extra_body": {**extra_body, "chat_template_kwargs": template_kwargs}}
+
+
 # ---------------------------------------------------------------------------
 # Which model actually answered
 #
@@ -212,12 +236,16 @@ def llm_provenance(served: dict[str, int]) -> dict:
 
     Only the host of the base URL is given (no key, no path).
     """
-    return {
+    provenance = {
         "provider": get_provider(),
         "server": urlsplit(_base_url()).netloc,
         "requestedModel": requested_model(),
         "servedModels": [{"model": m, "calls": n} for m, n in sorted(served.items())],
     }
+    effort = reasoning_effort()
+    if effort is not None and not _is_claude(get_provider()):
+        provenance["reasoningEffort"] = effort
+    return provenance
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +306,9 @@ async def _complete(messages: list[dict], **options):
     async with state.semaphore:
         wait = time.perf_counter() - queued
         client, model = state.client()
-        return await client.chat.completions.create(model=model, messages=messages, **options), wait
+        response = await client.chat.completions.create(
+            model=model, messages=messages, **_request_options(options))
+        return response, wait
 
 
 def _stats(response, elapsed: float, wait: float = 0.0) -> dict:
@@ -319,7 +349,8 @@ async def chat_json(
     `parse` defaults to extract_json(). A parse failure raises (and nothing is cached).
 
     `cache`, when passed (an acmg_pipeline.llm_cache.DiskBackedLLMCache or anything with
-    its get()/[...]= protocol), is checked first, keyed on (model, user prompt) - the key
+    its get()/[...]= protocol), is checked first, keyed on (model, user prompt) - with the
+    reasoning effort appended to the model when LLM_REASONING_EFFORT is set - the key
     literature.call_llm_for_judgment() always used, so existing cache files still hit. The
     system prompt is not part of the key: a cache must only be shared by calls with the
     same system prompt. A hit returns at once with elapsed_sec=0.0 and cache_hit=True.
@@ -327,6 +358,11 @@ async def chat_json(
     """
     parse = parse or extract_json
     model = requested_model()
+    effort = reasoning_effort()
+    if effort is not None and not _is_claude(get_provider()):
+        # An answer thought out at another level is a different answer. Keys without an
+        # effort stay as they were, so existing cache files still hit when none is set.
+        model = f"{model} [reasoning_effort={effort}]"
     cached = cache.get((model, user)) if cache is not None else None
     if cached is not None:
         parsed, stats = cached
