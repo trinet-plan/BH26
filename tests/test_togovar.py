@@ -2,7 +2,7 @@ import unittest
 from decimal import Decimal
 
 from acmg_pipeline.automated_core.models import Variant
-from acmg_pipeline.criteria.reference_links import togovar_variant_url
+from acmg_pipeline.reference_links import togovar_variant_url
 from acmg_pipeline.providers.togovar import API_URL, API_VERSION, TogoVarProvider
 from acmg_pipeline.vcf_record import VariantRecord
 from conftest import FixedBodyClient

@@ -12,7 +12,7 @@ verified against this exact URL shape.
 import unittest
 from urllib.parse import unquote
 
-from acmg_pipeline.criteria.reference_links import (
+from acmg_pipeline.reference_links import (
     AUTOPVS1_URL, CLINVAR_URL, FRANKLIN_URL, GNOMAD_URL,
     PP3_BP4_CALIBRATION_URL, TOGOVAR_URL, UNIPROT_URL, autopvs1_variant_url,
     clinvar_codon_url, clinvar_position_url, franklin_variant_url,

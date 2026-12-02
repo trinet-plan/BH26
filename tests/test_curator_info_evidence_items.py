@@ -19,7 +19,7 @@ already uses for per-paper literature items.
 import unittest
 from unittest.mock import patch
 
-from acmg_pipeline.criteria.curator_info import DomainFeature, UniprotDomainContext
+from acmg_pipeline.curator_info import DomainFeature, UniprotDomainContext
 from acmg_pipeline.export import build_reference_extensions
 from acmg_pipeline.vcf_record import VariantRecord
 

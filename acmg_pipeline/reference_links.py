@@ -1,5 +1,5 @@
 """
-acmg_pipeline/criteria/reference_links.py
+acmg_pipeline/reference_links.py
 
 URL generation helpers for the curator-facing reference pages named in
 doc/recs for expert board.docx (per-criterion "what to show the curator"
@@ -8,7 +8,8 @@ the integrated automated engine, some by the literature engine, and some
 remain stubs; this module is deliberately independent of those decisions. These
 functions only build a reference URL a curator (or an AI assistant acting
 on the curator's behalf) can open - they never fetch, parse, or interpret
-the destination page's content.
+the destination page's content. It serves acmg_pipeline.export (directly and via
+curator_info), so it sits beside that module rather than under criteria/ (where it lived until 2026-12).
 
 Takes VariantRecord (acmg_pipeline.vcf_record) directly as the parameter,
 per the same "argument is a pulled-in entity class, not a bespoke wrapper"

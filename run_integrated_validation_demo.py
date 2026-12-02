@@ -99,7 +99,7 @@ def _hgvsp_from_demo_vcf() -> dict:
     (TRANSCRIPT and HGVSC) - HGVSP is not among them, so a record built from
     that alone has no protein residue to name.
 
-    PS1's reference link needs one: acmg_pipeline.criteria.reference_links.
+    PS1's reference link needs one: acmg_pipeline.reference_links.
     clinvar_codon_url() searches ClinVar at the variant's own residue
     ("MYH7[gene] AND Arg719") and falls back to a coarser genomic window when
     no residue is given. The API path reads HGVSP from the request's own VCF

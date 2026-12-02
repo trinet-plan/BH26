@@ -1,5 +1,5 @@
 """
-acmg_pipeline/criteria/curator_info.py
+acmg_pipeline/curator_info.py
 
 Informational-only helpers for the "use AI to check ..." asks in doc/recs
 for expert board.docx - NOT ACMG judgment logic. Per the user's explicit
@@ -9,10 +9,11 @@ verdict or a strength - PM1/PM5/PM3/PP1's real judgment logic stays out of
 scope here exactly as it does for acmg_pipeline/criteria/stubs.py's other
 Layer-1/clinical-record codes. This module exists because the doc's ask
 for these four codes is richer than a single reference URL (see
-acmg_pipeline.criteria.reference_links, which covers the "show a page"
+acmg_pipeline.reference_links, which covers the "show a page"
 half of the same doc) - it specifically asks to summarize/check something
 ABOUT that page's content, which needs the content fetched and structured,
-not just linked to.
+not just linked to. Like reference_links, it feeds acmg_pipeline.export only and
+sits beside it rather than under criteria/ (where it lived until 2026-12).
 
 [Source: doc/recs for expert board.docx, verbatim]
   PM1, PM5: "Can show variant location/domain, and can use AI to check if
@@ -48,7 +49,7 @@ from dataclasses import dataclass, field
 
 import requests
 
-from acmg_pipeline.criteria.reference_links import gene_to_uniprot_accession
+from acmg_pipeline.reference_links import gene_to_uniprot_accession
 from acmg_pipeline.vcf_record import VariantRecord
 
 _UNIPROT_ENTRY_URL = "https://rest.uniprot.org/uniprotkb/{accession}.json"

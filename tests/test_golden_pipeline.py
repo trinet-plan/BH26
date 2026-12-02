@@ -79,7 +79,7 @@ from acmg_pipeline import pipeline_interface  # noqa: E402
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction  # noqa: E402
 from acmg_pipeline.services.resolve import ProviderEvidenceResolver  # noqa: E402
 from api.job_store import create_job, delete_job  # noqa: E402
-from acmg_pipeline.criteria import reference_links  # noqa: E402
+from acmg_pipeline import reference_links  # noqa: E402
 # Imported up front so that every module binding connect_pubmed/datetime is in sys.modules
 # when the patches below scan for them.
 from acmg_pipeline import (  # noqa: E402,F401

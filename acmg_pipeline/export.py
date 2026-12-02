@@ -112,11 +112,11 @@ from acmg_pipeline.constants import (  # default_strength is re-exported
     IMPLEMENTED_CODES, PATHOGENIC_CODES, STRENGTH_TO_GA4GH, CriterionStatus, default_strength,
     outcome_code,
 )
-from acmg_pipeline.criteria import curator_info, reference_links
+from acmg_pipeline import curator_info, reference_links
 from acmg_pipeline.vcf_record import VariantRecord
 
 # Codes whose EvidenceLine also gets a `curatorInfo` extension (see
-# build_reference_extensions()), and which acmg_pipeline.criteria.curator_info
+# build_reference_extensions()), and which acmg_pipeline.curator_info
 # function supplies it - the doc's ask for these goes beyond "show a page"
 # (reference_links.py) into "check hotspot/nearby benign variants" or
 # "check if previously reported", which needs the page's actual content
@@ -900,12 +900,12 @@ def build_stub_evidence_line(code: str, variant: VariantRecord) -> dict:
     A minimal EvidenceLine for one of the seven codes this integrated
     pipeline doesn't implement - NOT a judgment. Carries a `referenceLink`
     extension when one is available (see
-    acmg_pipeline.criteria.reference_links, built from doc/recs for expert
+    acmg_pipeline.reference_links, built from doc/recs for expert
     board.docx's per-criterion "what to show the curator" asks) so a
     curator or another team's tool has a direct link to check, with no
     evidenceOutcome/strengthOfEvidenceProvided/contributions claiming a
     judgment this pipeline never made. PM1/PM5 additionally get a
-    `curatorInfo` extension (see acmg_pipeline.criteria.curator_info) -
+    `curatorInfo` extension (see acmg_pipeline.curator_info) -
     structured UniProt domain/nearby-variant FACTS, still not a hotspot/
     benign-nearby verdict.
 
