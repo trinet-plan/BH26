@@ -1,6 +1,8 @@
 from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.automated_core.interface import criterion_input
-from acmg_pipeline.criteria.rule_support import citable, described_result as result, population_context
+from acmg_pipeline.criteria.rule_support import (
+    citable, described_result as result, gene_threshold_or_default, population_context,
+)
 from acmg_pipeline.services.population import (
     COMPARISONS, FAF_METHOD, STATISTICS, article, number, observed_frequencies,
 )
@@ -26,18 +28,12 @@ def threshold_policy(input_data, config):
 
     Returns (early_result, threshold, statistic, comparator, symbol, scope, rule).
     """
-    override = input_data.get("ba1_threshold_override")
-    if override and all(
-        override.get(key) for key in
-        ("max_af", "frequency_statistic", "source", "source_version", "reviewed_at")
-    ):
-        rule, scope = override, "gene_specific"
-    else:
-        rule, scope = config.get("BA1", {}), "default"
+    rule, scope, missing_key = gene_threshold_or_default(
+        input_data, config, "BA1",
+        lambda override: override.get("max_af") and override.get("frequency_statistic"))
     label = "The gene-specific BA1 threshold" if scope == "gene_specific" else "BA1's stand-alone threshold"
     absent = [key for key in ("max_af", "frequency_statistic") if rule.get(key) is None]
     if absent:
-        missing_key = "ba1_threshold_override" if scope == "gene_specific" else "BA1"
         return result("BA1", input_data, CriterionStatus.UNKNOWN,
                       f"{label} is not configured "
                       f"({', '.join(f'{missing_key}.{key}' for key in absent)})",
@@ -46,22 +42,19 @@ def threshold_policy(input_data, config):
     if threshold is None or not 0 < threshold < 1:
         return result("BA1", input_data, CriterionStatus.UNKNOWN,
                       f"{label} ({rule['max_af']!r}) is not a fraction between 0 and 1",
-                      missing=["ba1_threshold_override.max_af" if scope == "gene_specific"
-                              else "BA1.max_af"]), None, None, None, None, None, None
+                      missing=[f"{missing_key}.max_af"]), None, None, None, None, None, None
     if rule["frequency_statistic"] not in STATISTICS:
         return result("BA1", input_data, CriterionStatus.UNKNOWN,
                       f"{label} names {rule['frequency_statistic']!r} as the frequency "
                       f"statistic to compare against; BA1 supports "
                       f"{' and '.join(sorted(STATISTICS))}",
-                      missing=["ba1_threshold_override.frequency_statistic" if scope == "gene_specific"
-                              else "BA1.frequency_statistic"]), None, None, None, None, None, None
+                      missing=[f"{missing_key}.frequency_statistic"]), None, None, None, None, None, None
     symbol = rule.get("comparison") or ">"
     if symbol not in COMPARISONS:
         return result("BA1", input_data, CriterionStatus.UNKNOWN,
                       f"{label} names {symbol!r} as its comparison; BA1 supports "
                       f"{' and '.join(sorted(COMPARISONS))}",
-                      missing=["ba1_threshold_override.comparison" if scope == "gene_specific"
-                              else "BA1.comparison"]), None, None, None, None, None, None
+                      missing=[f"{missing_key}.comparison"]), None, None, None, None, None, None
     return None, threshold, rule["frequency_statistic"], COMPARISONS[symbol], symbol, scope, rule
 
 

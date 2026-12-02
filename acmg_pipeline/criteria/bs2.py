@@ -56,8 +56,8 @@ from acmg_pipeline.constants import CriterionStatus
 from acmg_pipeline.automated_core.interface import criterion_input
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.criteria.rule_support import (
-    citable, described_result as result, normalize_inheritance, population_context,
-    reviewed_or_automated,
+    citable, described_result as result, gene_threshold_or_default, normalize_inheritance,
+    population_context, reviewed_or_automated,
 )
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
 from acmg_pipeline.vcf_record import VariantRecord
@@ -163,25 +163,20 @@ def policy_status(scope, rule):
 def threshold_policy(input_data, config):
     """BS2's max permissible genotype count, and where it came from.
 
-    Mirrors ba1.py's threshold_policy(): input_data["bs2_threshold_override"] (a real
-    gene-specific VCEP number, via automated_core/context.py's gene_frequency_thresholds)
-    is checked first and, when present and complete, replaces config["BS2"]'s global default
-    entirely for this variant's gene. Neither has an implicit default - an unconfigured
-    value is reported rather than assumed to be 0.
+    Selected like ba1.py's threshold_policy() (rule_support.gene_threshold_or_default()):
+    input_data["bs2_threshold_override"], when present and complete, replaces config["BS2"]'s
+    global default entirely for this variant's gene. Neither has an implicit default - an
+    unconfigured value is reported rather than assumed to be 0.
 
     Returns (early_result, max_count, scope, rule).
     """
-    override = input_data.get("bs2_threshold_override")
-    if override and all(
-        override.get(key) for key in ("source", "source_version", "reviewed_at")
-    ) and isinstance(override.get("max_count"), int) and not isinstance(override.get("max_count"), bool):
-        rule, scope = override, "gene_specific"
-    else:
-        rule, scope = config.get("BS2", {}), "default"
+    rule, scope, missing_key = gene_threshold_or_default(
+        input_data, config, "BS2",
+        lambda override: isinstance(override.get("max_count"), int)
+        and not isinstance(override.get("max_count"), bool))
     label = "The gene-specific BS2 threshold" if scope == "gene_specific" else "BS2's configured default threshold"
     max_count = rule.get("max_count")
     if not isinstance(max_count, int) or isinstance(max_count, bool) or max_count < 0:
-        missing_key = "bs2_threshold_override" if scope == "gene_specific" else "BS2"
         return result("BS2", input_data, CriterionStatus.UNKNOWN,
                       f"{label} is not configured with a non-negative integer max_count",
                       missing=[f"{missing_key}.max_count"]), None, None, None

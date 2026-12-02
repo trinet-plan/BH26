@@ -122,6 +122,30 @@ def citable(assessment):
     return [assessment] if assessment.get("evidence_id") else []
 
 
+# What a gene-specific threshold override has to record about where it came from.
+OVERRIDE_PROVENANCE = ("source", "source_version", "reviewed_at")
+
+
+def gene_threshold_or_default(input_data, config, code, has_values):
+    """A gene-specific threshold override, or the configured default - never a mix.
+
+    input_data["<code>_threshold_override"] (a real gene-specific VCEP number, via
+    automated_core/context.py's gene_frequency_thresholds) replaces config[CODE] entirely
+    when it records its provenance (OVERRIDE_PROVENANCE) and `has_values(override)` says it
+    carries the criterion's own values; otherwise config[CODE] applies. There is no partial
+    override. BA1 and BS2 select this way; BS1's disease-specific threshold does not (it is
+    matched on condition and inheritance, and falls back to differently named defaults).
+
+    Returns (rule, scope, missing_prefix): scope is "gene_specific" or "default", and
+    missing_prefix is what a missing or invalid key of `rule` is reported under.
+    """
+    override_key = f"{code.lower()}_threshold_override"
+    override = input_data.get(override_key)
+    if override and all(override.get(key) for key in OVERRIDE_PROVENANCE) and has_values(override):
+        return override, "gene_specific", override_key
+    return config.get(code, {}), "default", code
+
+
 def population_context(code, input_data, services, config, *, treat_total_absence_as_evidence=False):
     """`treat_total_absence_as_evidence`: only PM2 passes this. For a rarity-seeking
     criterion, a variant that no queried population source returned ANYTHING for (not
