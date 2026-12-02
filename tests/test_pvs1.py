@@ -3,7 +3,7 @@ import unittest
 
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.automated_engine import evaluate_prepared_record, make_services
-from acmg_pipeline.providers.splice_default import METHOD as SPLICE_DEFAULT_METHOD
+from acmg_pipeline.evidence_methods import SPLICE_DEFAULT_METHOD
 
 
 RULES = {"PVS1": {

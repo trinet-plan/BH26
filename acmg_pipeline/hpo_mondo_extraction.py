@@ -51,17 +51,12 @@ from pathlib import Path
 from typing import Any, Optional
 
 from mcp import ClientSession
-try:
-    from mcp.client.streamable_http import streamable_http_client
-except ImportError:
-    # Same mcp-version naming difference already worked around in
-    # pipeline.py's connect_pubmed() (2026-09-17 fix, applied here too).
-    from mcp.client.streamable_http import streamablehttp_client as streamable_http_client
 
 from acmg_pipeline.clinical_note import ClinicalFeature, ClinicalNoteExtraction
 # Importing llm_client also loads .env, so the URLs below can come from it. See its own
 # docstring: LLM_PROVIDER in .env picks the backend for every module, this one included.
 from acmg_pipeline.llm_client import chat_completion, chat_text
+from acmg_pipeline.mcp_compat import streamable_http_client
 
 
 TOGOMCP_URL = os.environ.get("TOGOMCP_URL", "https://togomcp.rdfportal.org/mcp")
@@ -80,7 +75,7 @@ def to_openai_tools(mcp_tools: list[Any]) -> list[dict[str, Any]]:
                 # snake_case input_schema in others (confirmed: mcp==2.2.0
                 # exposes input_schema only). Same class of version drift
                 # already worked around for streamable_http_client's naming
-                # above and in pipeline.py's connect_pubmed().
+                # in acmg_pipeline/mcp_compat.py.
                 "parameters": getattr(tool, "inputSchema", None) or getattr(tool, "input_schema", None),
             },
         }

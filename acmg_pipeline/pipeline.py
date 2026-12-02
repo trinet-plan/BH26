@@ -39,14 +39,6 @@ from functools import lru_cache
 from pathlib import Path
 
 from mcp import ClientSession
-try:
-    from mcp.client.streamable_http import streamable_http_client
-except ImportError:
-    # Depending on the mcp version, the function may be named
-    # streamablehttp_client (no underscore). An ImportError was actually
-    # observed in the user's environment (mcp.client.streamable_http), so
-    # both spellings are supported here.
-    from mcp.client.streamable_http import streamablehttp_client as streamable_http_client
 from mcp import types as mcp_types
 
 import types
@@ -87,6 +79,7 @@ from acmg_pipeline.gene_disease import build_assessment_document
 from acmg_pipeline.services.resolve import ProviderEvidenceResolver
 from acmg_pipeline.automated_engine import evaluate_record as evaluate_automated_record, make_services
 from acmg_pipeline.concurrency import mcp_concurrency, run_bounded
+from acmg_pipeline.mcp_compat import streamable_http_client
 # extract_json is used through this module by the literature-search modules.
 from acmg_pipeline.llm_client import chat_json, extract_json  # noqa: F401
 

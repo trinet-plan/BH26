@@ -8,8 +8,9 @@ import unittest
 
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.criteria.rule_support import reviewed_or_automated
+from acmg_pipeline.evidence_methods import INITIATION_IC01_METHOD
 from acmg_pipeline.providers.initiation import (
-    IC01_METHOD, METHOD, InitiationProvider, downstream_in_frame_start,
+    METHOD, InitiationProvider, downstream_in_frame_start,
 )
 
 
@@ -124,7 +125,7 @@ class InitiationProviderTests(unittest.TestCase):
                             translation_end=20189581),
         ])[0][0]
         self.assertFalse(record["intact_alternative_transcript"])
-        self.assertEqual(record["alternative_transcript_method"], IC01_METHOD)
+        self.assertEqual(record["alternative_transcript_method"], INITIATION_IC01_METHOD)
 
     def test_a_transcript_with_a_genuinely_different_start_sets_ic01_true(self):
         record = self.assess(gene_transcripts=[

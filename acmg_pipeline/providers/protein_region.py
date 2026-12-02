@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import hashlib
 
+from acmg_pipeline.evidence_methods import UNIPROT_REGION_RELEVANCE_METHOD
 from acmg_pipeline.providers.nmd import TRUNCATING, NmdPredictionProvider
 from acmg_pipeline.providers.uniprot_features import (
     CRITICAL_FEATURE_TYPES, fetch_features, fetch_uniprot_accession, feature_interval,
@@ -59,7 +60,6 @@ from acmg_pipeline.providers.uniprot_features import (
 )
 
 METHOD = "ensembl_translation_length_protein_loss"
-UNIPROT_METHOD = "uniprot_feature_overlap"
 # The provider name a failure of get_region_relevance() is reported under.
 UNIPROT_REGION_RELEVANCE = "UniProt feature overlap (PVS1 NF04/NF06)"
 
@@ -129,7 +129,7 @@ class ProteinRegionProvider:
         return {
             "critical_region_disrupted": True if critical else None,
             "region_biologically_relevant": relevant,
-            "region_relevance_method": UNIPROT_METHOD,
+            "region_relevance_method": UNIPROT_REGION_RELEVANCE_METHOD,
             "region_relevance_source": "UniProt",
             "region_relevance_source_version": accession,
             "region_relevance_evidence_id": (

@@ -41,7 +41,7 @@ computation.
 
 from __future__ import annotations
 
-METHOD = "clingen_splicing_2023_canonical_default"
+from acmg_pipeline.evidence_methods import SPLICE_DEFAULT_METHOD
 
 
 class SpliceDefaultProvider:
@@ -67,7 +67,7 @@ class SpliceDefaultProvider:
             "quality_status": "PASS",
             "transcript": transcript,
             "assessment_method": "automated",
-            "method": METHOD,
+            "method": SPLICE_DEFAULT_METHOD,
             "policy_version": self.policy_version,
             "alternative_rescue": False,
             "splice_outcome": "OUT_OF_FRAME_PTC",
@@ -85,4 +85,4 @@ class SpliceDefaultProvider:
         }]
 
 
-__all__ = ["METHOD", "SpliceDefaultProvider"]
+__all__ = ["SpliceDefaultProvider"]

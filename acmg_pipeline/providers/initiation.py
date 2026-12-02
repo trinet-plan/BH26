@@ -43,8 +43,9 @@ from __future__ import annotations
 import hashlib
 from urllib.parse import quote
 
+from acmg_pipeline.evidence_methods import INITIATION_IC01_METHOD
+
 METHOD = "ensembl_cds_downstream_in_frame_start"
-IC01_METHOD = "ensembl_alternative_start_position"
 START_CODON = "ATG"
 START_LOST = "start_lost"
 
@@ -130,7 +131,7 @@ class InitiationProvider:
         )
         return {
             "intact_alternative_transcript": alternative is not None,
-            "alternative_transcript_method": IC01_METHOD,
+            "alternative_transcript_method": INITIATION_IC01_METHOD,
             "alternative_transcript_source_version": self.release,
             "alternative_transcript_candidate": alternative,
         }

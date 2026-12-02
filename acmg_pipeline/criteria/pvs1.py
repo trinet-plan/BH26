@@ -15,9 +15,9 @@ from acmg_pipeline.criteria.rule_support import (
     described_result as result, resolved_condition, reviewed_or_automated,
 )
 from acmg_pipeline.clinical_note import ClinicalNoteExtraction
-from acmg_pipeline.providers.initiation import IC01_METHOD as INITIATION_IC01_METHOD
-from acmg_pipeline.providers.protein_region import UNIPROT_METHOD
-from acmg_pipeline.providers.splice_default import METHOD as SPLICE_DEFAULT_METHOD
+from acmg_pipeline.evidence_methods import (
+    INITIATION_IC01_METHOD, SPLICE_DEFAULT_METHOD, UNIPROT_REGION_RELEVANCE_METHOD,
+)
 from acmg_pipeline.vcf_record import VariantRecord
 
 
@@ -27,7 +27,7 @@ def _region_relevance_review(region):
     curator) is what actually answered critical_region_disrupted/
     region_biologically_relevant - see that module's own docstring.
     """
-    if not region or region.get("region_relevance_method") != UNIPROT_METHOD:
+    if not region or region.get("region_relevance_method") != UNIPROT_REGION_RELEVANCE_METHOD:
         return []
     return [
         "NF04/NF06 (critical/biologically relevant region) answered from UniProt feature "
@@ -372,7 +372,7 @@ def _region_path(input_data, services, annotation, state):
         critical, [region] if region else []))
     if critical is True:
         summary = ("LoF disrupts a UniProt-annotated critical functional region"
-                   if region.get("region_relevance_method") == UNIPROT_METHOD
+                   if region.get("region_relevance_method") == UNIPROT_REGION_RELEVANCE_METHOD
                    else "LoF disrupts a reviewed critical functional region")
         return _finish(input_data, state, CriterionStatus.MET, summary, strength="strong",
                        review=_region_relevance_review(region))

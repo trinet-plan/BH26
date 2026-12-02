@@ -23,12 +23,17 @@ acmg_pipeline/            判定パイプライン本体
   classification.py         ACMG/AMPカテゴリの最終分類ロジック
   literature_common.py      文献判定の共通データ型(PaperContribution, FinalResult 等)
   export.py                 GA4GH VA-Spec EvidenceLine形式での出力
+  reference_links.py        export用: キュレーター向け参照ページURLの生成
+  curator_info.py           export用: UniProt/ClinVarの参考情報(判定はしない)
+  evidence_methods.py       providerが記録しcriteriaが読むmethodタグ(層間の共有定数)
+  mcp_compat.py             mcpバージョン差を吸収するstreamable HTTPクライアント
   gate.py                   ClinGen ERepoの既存キュレーション確認ゲート
   vcf_record.py             criterion共通入力のVariantRecord
   clinical_note.py          criterion共通入力のClinicalNoteExtraction
   inputs.py                 共通入力から遺伝子・HGVS等を読む補助関数
   pipeline.py                PubMed MCP + LLMを繋ぐ統合パイプライン
-  criteria/                  基準ごとの判定ロジック(PS3/BS3, PS4, PP1/BS4)
+  criteria/                  基準ごとの判定ロジック(rule_support.pyはルール基準の共通ヘルパー)
+  providers/                 外部データ取得(criteriaをimportしない)
 
 acmg/                     移植した自動判定器(16基準)
 config/                   自動判定の閾値・BA1例外・CLI互換用文脈

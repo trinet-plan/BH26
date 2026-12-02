@@ -12,7 +12,8 @@ import unittest
 from acmg_pipeline.automated_core.models import Variant
 from acmg_pipeline.criteria.rule_support import reviewed_or_automated
 from acmg_pipeline.providers.http import FetchError
-from acmg_pipeline.providers.protein_region import METHOD, UNIPROT_METHOD, ProteinRegionProvider
+from acmg_pipeline.evidence_methods import UNIPROT_REGION_RELEVANCE_METHOD
+from acmg_pipeline.providers.protein_region import METHOD, ProteinRegionProvider
 
 from tests.test_nmd import consequence
 
@@ -129,7 +130,7 @@ class ProteinRegionTests(unittest.TestCase):
         )[0][0]
         self.assertTrue(record["critical_region_disrupted"])
         self.assertTrue(record["region_biologically_relevant"])
-        self.assertEqual(record["region_relevance_method"], UNIPROT_METHOD)
+        self.assertEqual(record["region_relevance_method"], UNIPROT_REGION_RELEVANCE_METHOD)
 
     def test_the_whole_protein_chain_feature_does_not_count_as_critical(self):
         """"Chain" always spans the full protein - it would make NF04 meaningless
